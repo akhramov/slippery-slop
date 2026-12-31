@@ -1,0 +1,11 @@
+--- a/js/src/wasm/WasmInstance.cpp
++++ b/js/src/wasm/WasmInstance.cpp
+@@ -2833,7 +2833,7 @@
+     data.mappedSize = memory->buffer().wasmMappedSize();
+ 
+     // Add observer if our memory base may grow
+-    if (memory && memory->movingGrowable() &&
++    if (memory && memory->needsGrowObservers() &&
+         !memory->addMovingGrowObserver(cx, object_)) {
+       return false;
+     }

@@ -1,0 +1,11 @@
+--- a/browser/app/moz.build
++++ b/browser/app/moz.build
+@@ -33,7 +33,7 @@
+     DIRS += ["macbuild/Contents"]
+ 
+ browser_linkage = "standalone"
+-if CONFIG["FUZZING_SNAPSHOT"] or CONFIG["AFLFUZZ"]:
++if CONFIG["FUZZING_SNAPSHOT"] or CONFIG["AFLFUZZ"] or CONFIG["MOZ_PLAN9"]:
+     browser_linkage = "dependent"
+ 
+ if CONFIG["MOZ_NO_PIE_COMPAT"]:

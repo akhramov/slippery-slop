@@ -1,0 +1,39 @@
+--- a/third_party/rust/nss-rs/src/freebl/mod.rs
++++ b/third_party/rust/nss-rs/src/freebl/mod.rs
+@@ -160,12 +160,13 @@
+     chacha_xor: ChaCha20XorFn,
+ }
+ 
+-#[cfg(feature = "gecko")]
++#[cfg(all(feature = "gecko", not(target_env = "musl")))]
+ mod nspr_lib {
+     include!(concat!(env!("OUT_DIR"), "/nspr_lib.rs"));
+ }
+ 
+-#[cfg(not(feature = "gecko"))]
++// The only build with musl is static.
++#[cfg(any(not(feature = "gecko"), target_env = "musl"))]
+ unsafe extern "C" {
+     fn FREEBL_GetVector() -> *const FREEBLVectorStr;
+ }
+@@ -197,9 +198,9 @@
+ }
+ 
+ fn load_freebl_fns() -> Res<FreeblFns> {
+-    #[cfg(feature = "gecko")]
++    #[cfg(all(feature = "gecko", not(target_env = "musl")))]
+     let raw = freebl_vector()?;
+-    #[cfg(not(feature = "gecko"))]
++    #[cfg(any(not(feature = "gecko"), target_env = "musl"))]
+     // SAFETY: FREEBL_GetVector returns a valid aligned pointer, or null on failure.
+     let raw = unsafe { FREEBL_GetVector() };
+     let v = unsafe { raw.as_ref() }.ok_or_else(|| {
+@@ -231,7 +232,7 @@
+ }
+ 
+ // Use NSPR (matching NSS's own loader.c) rather than a direct link.
+-#[cfg(feature = "gecko")]
++#[cfg(all(feature = "gecko", not(target_env = "musl")))]
+ fn freebl_vector() -> Res<*const FREEBLVectorStr> {
+     use nspr_lib::{PR_FindFunctionSymbol, PR_LoadLibrary, PR_UnloadLibrary};
+     type GetVectorFn = unsafe extern "C" fn() -> *const FREEBLVectorStr;

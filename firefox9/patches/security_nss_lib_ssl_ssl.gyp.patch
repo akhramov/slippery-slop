@@ -1,0 +1,11 @@
+--- a/security/nss/lib/ssl/ssl.gyp
++++ b/security/nss/lib/ssl/ssl.gyp
+@@ -90,7 +90,7 @@
+         'ssl',
+         '<(DEPTH)/lib/nss/nss.gyp:nss3',
+         '<(DEPTH)/lib/util/util.gyp:nssutil3',
+-        '<(DEPTH)/lib/freebl/freebl.gyp:freebl',
++        '<(DEPTH)/lib/freebl/freebl.gyp:freebl_static',
+       ],
+       'variables': {
+         'mapfile': 'ssl.def'

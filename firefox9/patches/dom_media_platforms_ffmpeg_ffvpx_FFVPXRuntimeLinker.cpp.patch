@@ -1,0 +1,49 @@
+--- a/dom/media/platforms/ffmpeg/ffvpx/FFVPXRuntimeLinker.cpp
++++ b/dom/media/platforms/ffmpeg/ffvpx/FFVPXRuntimeLinker.cpp
+@@ -32,11 +32,17 @@
+ 
+ static FFmpegLibWrapper sFFVPXLib;
+ 
++#ifdef MOZ_PLAN9
++// From widget/plan9/ffvpx.
++extern "C" const PRStaticLinkTable* ffvpx_functions();
++#endif
++
+ StaticMutex FFVPXRuntimeLinker::sMutex;
+ 
+ FFVPXRuntimeLinker::LinkStatus FFVPXRuntimeLinker::sLinkStatus =
+     LinkStatus_INIT;
+ 
++#ifndef MOZ_PLAN9
+ static PRLibrary* MozAVLink(nsIFile* aFile) {
+   PRLibSpec lspec;
+   PathString path = aFile->NativePath();
+@@ -68,6 +74,7 @@
+   }
+   return lib;
+ }
++#endif
+ 
+ /* static */
+ void FFVPXRuntimeLinker::PrefCallbackLogLevel(const char* aPref, void* aData) {
+@@ -89,7 +96,11 @@
+ 
+   sLinkStatus = LinkStatus_FAILED;
+ 
+-#ifdef XP_WIN
++#ifdef MOZ_PLAN9
++  sFFVPXLib.mAVUtilLib = PR_LoadStaticLibrary("mozavutil", ffvpx_functions());
++  sFFVPXLib.mAVCodecLib = PR_LoadStaticLibrary("mozavcodec", ffvpx_functions());
++#else
++#  ifdef XP_WIN
+   PathString path =
+       GetLibraryFilePathname(LXUL_DLL, (PRFuncPtr)&FFVPXRuntimeLinker::Init);
+ #elif defined(ANDROID)
+@@ -140,6 +151,7 @@
+     return false;
+   }
+   sFFVPXLib.mAVCodecLib = MozAVLink(libFile);
++#endif  // MOZ_PLAN9
+   FFmpegLibWrapper::LinkResult res = sFFVPXLib.Link();
+   FFMPEGP_LOG("Link result: {}", ToString(res).c_str());
+   if (res == FFmpegLibWrapper::LinkResult::Success) {

@@ -1,0 +1,11 @@
+--- a/security/nss/nss.gyp
++++ b/security/nss/nss.gyp
+@@ -112,8 +112,6 @@
+           'target_name': 'nss_cmds',
+           'type': 'none',
+           'dependencies': [
+-            'cmd/certutil/certutil.gyp:certutil',
+-            'cmd/pk12util/pk12util.gyp:pk12util',
+           ],
+           'conditions': [
+             [ 'comm_client==1', {

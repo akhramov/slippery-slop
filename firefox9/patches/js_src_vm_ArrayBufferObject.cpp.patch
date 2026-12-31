@@ -1,0 +1,12 @@
+--- a/js/src/vm/ArrayBufferObject.cpp
++++ b/js/src/vm/ArrayBufferObject.cpp
+@@ -815,6 +815,9 @@
+       return false;
+     }
+     MOZ_ASSERT(res == obj);
++#ifdef MOZ_PLAN9
++    WasmMemoryObject::bufferResized(cx, obj);
++#endif
+     args.rval().setUndefined();
+     return true;
+   }

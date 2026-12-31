@@ -1,0 +1,11 @@
+--- a/ipc/chromium/src/third_party/moz.build
++++ b/ipc/chromium/src/third_party/moz.build
+@@ -55,7 +55,7 @@
+     UNIFIED_SOURCES += [
+         'libevent/epoll.c',
+     ]
+-    if CONFIG['OS_TARGET'] != 'Android':
++    if CONFIG['OS_TARGET'] != 'Android' and not CONFIG['MOZ_PLAN9']:
+         UNIFIED_SOURCES += [
+             'libevent/epoll_sub.c',
+         ]

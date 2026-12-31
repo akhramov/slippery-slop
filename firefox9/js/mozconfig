@@ -1,0 +1,28 @@
+# SpiderMonkey's shell for 9front. SDK and RUST are set by who uses this.
+ac_add_options --enable-project=js
+ac_add_options --target=x86_64-unknown-linux-musl
+ac_add_options --without-sysroot
+ac_add_options --disable-bootstrap
+
+ac_add_options --enable-optimize
+ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
+
+# Our patches to wasm need its exact limits for bounds checks.
+ac_add_options --enable-wasm-custom-page-sizes
+ac_add_options --enable-jemalloc
+ac_add_options --disable-shared-js
+ac_add_options --disable-export-js
+ac_add_options --disable-readline
+ac_add_options --disable-tests
+ac_add_options --without-system-zlib
+
+export CC="$SDK/bin/plan9-cc"
+export CXX="$SDK/bin/plan9-c++"
+export AR="$SDK/bin/llvm-ar"
+export HOST_CC=gcc
+export HOST_CXX=g++
+# 0.29.4 or later. CBINDGEN is set like SDK.
+export CBINDGEN
+export RUSTC="$SDK/bin/plan9-rustc"
+export CARGO="$RUST/bin/cargo"

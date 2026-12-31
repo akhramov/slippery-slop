@@ -1,0 +1,11 @@
+--- a/dom/gamepad/moz.build
++++ b/dom/gamepad/moz.build
+@@ -57,6 +57,8 @@
+     UNIFIED_SOURCES += ["windows/WindowsGamepad.cpp"]
+ elif CONFIG["MOZ_WIDGET_TOOLKIT"] == "android":
+     UNIFIED_SOURCES += ["android/AndroidGamepad.cpp"]
++elif CONFIG["MOZ_WIDGET_TOOLKIT"] == "plan9":
++    UNIFIED_SOURCES += ["fallback/FallbackGamepad.cpp"]
+ elif CONFIG["OS_ARCH"] in ("Linux", "FreeBSD", "DragonFly"):
+     UNIFIED_SOURCES += ["linux/LinuxGamepad.cpp"]
+ else:

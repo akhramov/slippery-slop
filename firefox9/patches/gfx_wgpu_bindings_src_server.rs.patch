@@ -1,0 +1,204 @@
+--- a/gfx/wgpu_bindings/src/server.rs
++++ b/gfx/wgpu_bindings/src/server.rs
+@@ -23,7 +23,7 @@
+ use std::collections::HashMap;
+ #[allow(unused_imports)]
+ use std::mem;
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd, RawFd};
+ use std::os::raw::c_char;
+ use std::ptr;
+@@ -36,7 +36,7 @@
+ #[cfg(target_os = "windows")]
+ use windows::Win32::{Foundation, Graphics::Direct3D12};
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ use ash::{khr, vk};
+ 
+ // The seemingly redundant u64 suffixes help cbindgen with generating the right C++ code.
+@@ -60,7 +60,7 @@
+ // Then we may have to ignore the spec or get it changed.
+ const MAX_BINDINGS_PER_RESOURCE_TYPE: u32 = 64;
+ 
+-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "musl")), target_os = "macos"))]
+ fn emit_critical_invalid_note(what: &'static str) {
+     // SAFETY: We ensure that the pointer provided is not null.
+     let msg = CString::new(format!("{what} is invalid")).unwrap();
+@@ -268,7 +268,7 @@
+         return true;
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(all(target_os = "linux", not(target_env = "musl")))]
+     {
+         if backend != wgt::Backend::Vulkan {
+             log::info!(concat!(
+@@ -594,7 +594,7 @@
+         }
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(all(target_os = "linux", not(target_env = "musl")))]
+     {
+         let hal_adapter = global.adapter_as_hal::<wgc::api::Vulkan>(self_id);
+ 
+@@ -1204,7 +1204,7 @@
+ }
+ 
+ #[derive(Debug)]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub struct VkImageHandle {
+     pub device: vk::Device,
+     pub image: vk::Image,
+@@ -1215,7 +1215,7 @@
+     pub layouts: Vec<vk::SubresourceLayout>,
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ impl VkImageHandle {
+     fn destroy(&self, global: &Global, device_id: id::DeviceId) {
+         unsafe {
+@@ -1232,7 +1232,7 @@
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub extern "C" fn wgpu_vkimage_create_with_dma_buf(
+     global: &Global,
+     device_id: id::DeviceId,
+@@ -1454,7 +1454,7 @@
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub unsafe extern "C" fn wgpu_vkimage_destroy(
+     global: &Global,
+     device_id: id::DeviceId,
+@@ -1464,13 +1464,13 @@
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub unsafe extern "C" fn wgpu_vkimage_delete(handle: *mut VkImageHandle) {
+     let _ = Box::from_raw(handle);
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub extern "C" fn wgpu_vkimage_get_file_descriptor(
+     global: &Global,
+     device_id: id::DeviceId,
+@@ -1496,7 +1496,7 @@
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub extern "C" fn wgpu_vkimage_get_dma_buf_info(handle: &VkImageHandle) -> DMABufInfo {
+     let mut offsets: [u64; 3] = [0; 3];
+     let mut strides: [u64; 3] = [0; 3];
+@@ -1612,13 +1612,13 @@
+         parent: WebGPUParentPtr,
+         id: id::TextureId,
+     ) -> *mut core::ffi::c_void;
+-    #[cfg(target_os = "linux")]
++    #[cfg(all(target_os = "linux", not(target_env = "musl")))]
+     #[allow(improper_ctypes)] // VkImageHandle is behind a pointer but this still triggers
+     fn wgpu_server_get_vk_image_handle(
+         parent: WebGPUParentPtr,
+         texture_id: id::TextureId,
+     ) -> *const VkImageHandle;
+-    #[cfg(target_os = "linux")]
++    #[cfg(all(target_os = "linux", not(target_env = "musl")))]
+     fn wgpu_server_get_dma_buf_fd(parent: WebGPUParentPtr, id: id::TextureId) -> i32;
+     #[cfg(target_os = "macos")]
+     fn wgpu_server_get_external_io_surface_id(parent: WebGPUParentPtr, id: id::TextureId) -> u32;
+@@ -1728,7 +1728,7 @@
+     fn wgpu_texture_format_is_valid_for_webidl(format: *const nsCString) -> bool;
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub unsafe fn is_dmabuf_supported(
+     instance: &ash::Instance,
+     physical_device: vk::PhysicalDevice,
+@@ -1771,7 +1771,7 @@
+         .contains(vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT)
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub fn select_memory_type(
+     props: &vk::PhysicalDeviceMemoryProperties,
+     flags: vk::MemoryPropertyFlags,
+@@ -1887,7 +1887,7 @@
+         true
+     }
+ 
+-    #[cfg(target_os = "linux")]
++    #[cfg(all(target_os = "linux", not(target_env = "musl")))]
+     fn create_texture_with_shared_texture_dmabuf(
+         &self,
+         device_id: id::DeviceId,
+@@ -2221,7 +2221,7 @@
+                         }
+                     }
+ 
+-                    #[cfg(target_os = "linux")]
++                    #[cfg(all(target_os = "linux", not(target_env = "musl")))]
+                     {
+                         let is_created = self.create_texture_with_shared_texture_dmabuf(
+                             device_id,
+@@ -3301,14 +3301,14 @@
+ }
+ 
+ #[derive(Debug)]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub struct VkSemaphoreHandle {
+     pub semaphore: vk::Semaphore,
+     queue_id: id::QueueId,
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub extern "C" fn wgpu_vksemaphore_create_signal_semaphore(
+     global: &Global,
+     queue_id: id::QueueId,
+@@ -3345,7 +3345,7 @@
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub unsafe extern "C" fn wgpu_vksemaphore_get_file_descriptor(
+     global: &Global,
+     device_id: id::DeviceId,
+@@ -3380,7 +3380,7 @@
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub unsafe extern "C" fn wgpu_vksemaphore_destroy(
+     global: &Global,
+     device_id: id::DeviceId,
+@@ -3403,7 +3403,7 @@
+ }
+ 
+ #[no_mangle]
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(target_env = "musl")))]
+ pub unsafe extern "C" fn wgpu_vksemaphore_delete(handle: *mut VkSemaphoreHandle) {
+     let _ = Box::from_raw(handle);
+ }

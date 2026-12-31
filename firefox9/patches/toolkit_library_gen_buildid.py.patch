@@ -1,0 +1,13 @@
+--- a/toolkit/library/gen_buildid.py
++++ b/toolkit/library/gen_buildid.py
+@@ -22,6 +22,10 @@
+     )
+ 
+ 
++def static_program(output, buildid_file):
++    write_file(output, None)
++
++
+ def tests(output, buildid):
+     write_file(output, buildid)
+ 

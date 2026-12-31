@@ -1,0 +1,13 @@
+--- a/js/src/js-config.mozbuild
++++ b/js/src/js-config.mozbuild
+@@ -3,8 +3,8 @@
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+ # Some huge-mapping optimization instead of bounds checks on supported
+-# platforms.
+-if (
++# platforms. 9front has no protected pages.
++if not CONFIG["MOZ_PLAN9"] and (
+     CONFIG["JS_CODEGEN_X64"]
+     or CONFIG["JS_CODEGEN_ARM64"]
+     or CONFIG["JS_CODEGEN_RISCV64"]

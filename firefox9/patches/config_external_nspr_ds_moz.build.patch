@@ -1,0 +1,12 @@
+--- a/config/external/nspr/ds/moz.build
++++ b/config/external/nspr/ds/moz.build
+@@ -6,7 +6,8 @@
+     Library("plds4")
+ else:
+     SharedLibrary("plds4")
+-    SOURCES += ["/nsprpub/lib/ds/plvrsion.c"]
++    if not CONFIG["MOZ_PLAN9"]:
++        SOURCES += ["/nsprpub/lib/ds/plvrsion.c"]
+     USE_LIBS += ["nspr4"]
+ 
+ # We allow warnings for third-party code that can be updated from upstream.

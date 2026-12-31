@@ -1,13 +1,17 @@
 module(name = "slop")
 
 bazel_dep(name = "positivesum_rules_lean4", version = "0.1.2", repo_name = "rules_lean4")
+bazel_dep(name = "llvm", version = "0.8.28")
+bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.31")
+bazel_dep(name = "rules_rust", version = "0.76.3")
+bazel_dep(name = "rules_python", version = "1.8.3")
 
 bazel_dep(name = "aspect_rules_lint", version = "2.9.1", dev_dependency = True)
 bazel_dep(name = "buildifier_prebuilt", version = "6.4.0", dev_dependency = True)
 
 # Only because aspect_rules_lint would get one that is too old for Bazel 9.
-bazel_dep(name = "rules_go", version = "0.62.0", dev_dependency = True)
+bazel_dep(name = "rules_go", version = "0.65.0", dev_dependency = True)
 
 lean = use_extension("@rules_lean4//lean:extensions.bzl", "lean")
 lean.toolchain(
@@ -18,4 +22,115 @@ lean.toolchain(
         "linux_x86_64": "dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1",
     },
     version = "4.37.1",
+)
+
+# Only for Plan 9. The rest is built by the system's C compiler.
+llvm = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
+llvm.exec(
+    arch = "x86_64",
+    os = "linux",
+)
+llvm.target(
+    arch = "x86_64",
+    os = "linux",
+)
+use_repo(llvm, "llvm_toolchains")
+
+register_toolchains("//firefox9:plan9_toolchain")
+
+# The version is the one that Mozilla builds Firefox ESR 153 with.
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+    versions = ["1.94.1"],
+)
+use_repo(rust, "rust_toolchains")
+
+register_toolchains(
+    "//firefox9/rust:plan9_toolchain",
+    "@rust_toolchains//:all",
+)
+
+# The same again with the source of the standard library, which has to be built for Plan 9.
+rust_repository = use_repo_rule("//firefox9/rust:repository.bzl", "rust_repository")
+
+rust_repository(
+    name = "rust_for_plan9",
+    sha256 = {
+        "cargo": "03595624775204f80ff3a67986f69c8918e4cd311877ced635108888013a1e39",
+        "rust-src": "cb3756156fe6d2d6cedad327c94ad3721b612c4cd20dfb226d7543250788b66c",
+        "rust-std-host": "74109ee2c19098f1d7122087dd338a8f643203b3ce678c9d58169db733e17a03",
+        "rustc": "0a6b16ca476461c6238f48efcb74a7aa08a3983e61adf587f208ba48504d87e1",
+    },
+)
+
+# Firefox, and what its build runs.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(python_version = "3.11")
+use_repo(python, "python_3_11")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "firefox_source",
+    downloaded_file_path = "firefox.tar.xz",
+    sha256 = "ddfc6ee6a3c1ee1af70630a09e1273325dfaec3de3ee42dd56e0c5397b04fd56",
+    url = "https://archive.mozilla.org/pub/firefox/releases/153.9.0esr/source/firefox-153.9.0esr.source.tar.xz",
+)
+
+http_archive(
+    name = "dejavu_fonts",
+    build_file_content = """
+filegroup(
+    name = "fonts",
+    srcs = ["ttf/DejaVu{}.ttf".format(name) for name in [
+        "Sans",
+        "Sans-Bold",
+        "Sans-Oblique",
+        "SansMono",
+        "SansMono-Bold",
+        "Serif",
+        "Serif-Bold",
+        "Serif-Italic",
+    ]],
+    visibility = ["//visibility:public"],
+)
+""",
+    sha256 = "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7",
+    strip_prefix = "dejavu-fonts-ttf-2.37",
+    url = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2",
+)
+
+http_file(
+    name = "noto_cjk",
+    downloaded_file_path = "NotoSansCJKsc-Regular.otf",
+    sha256 = "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b",
+    url = "https://github.com/notofonts/noto-cjk/raw/Sans2.004/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf",
+)
+
+http_file(
+    name = "plan9front_image",
+    downloaded_file_path = "9front.qcow2.gz",
+    sha256 = "3c1b57c4b609525e76cb0abac48bc657f71187fd3506674dba4e49b42141729c",
+    url = "https://9front.org/iso/9front-11952.amd64.qcow2.gz",
+)
+
+firefox_tools = use_repo_rule("//firefox9/browser:repository.bzl", "firefox_tools")
+
+firefox_tools(
+    name = "firefox_tools",
+    cbindgen_sha256 = "2ecb53484c9c167ba674026b656d8a27d7657a58e6066aa902bfb1a4aa00ae20",
+    cbindgen_version = "0.29.4",
+    conda = {
+        "icu-78.3-h54a6638_2": "d7c260b7e1cf22ce04d6ba8a86eabf4e6c50bc96a5c27fe2ecb32298af3e88eb",
+        "libclang13-21.1.8-default_h792aff9_8": "5dd2d4ffe5c405c6067580ea292653c598701bf90487c4abd433214de08ddc30",
+        "libiconv-1.18-h4ce23a2_1": "18a4afe14f731bfb9cf388659994263904d20111e42f841e9eea1bb6f91f4ab4",
+        "libllvm21-21.1.8-h1f54d52_2": "3d3ba8a0f12526f9f1a4ecc527a843f34f0df6ec1845f79bb92fb76efb30fb21",
+        "libxml2-16-2.15.4-hf3af7cc_1": "d1906463070c21f3215cd5de93164f31c44d5bac6ae9b5d8f5adf42b1e304039",
+        "nasm-2.16.03-h4bc722e_1": "d01bfa655ad08d33dc5830a5166c7b664143df24fab59d41df15f076c58000b6",
+    },
+    node_sha256 = "00bbd05e306ea68b6e13e17360d0e2f680b493ef95f2fea1c4296ff7437530bc",
+    node_version = "22.20.0",
 )

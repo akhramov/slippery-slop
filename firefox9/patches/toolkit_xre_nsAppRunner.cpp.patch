@@ -1,0 +1,22 @@
+--- a/toolkit/xre/nsAppRunner.cpp
++++ b/toolkit/xre/nsAppRunner.cpp
+@@ -2226,7 +2226,8 @@
+          (const char*)gAppData->name);
+ #endif
+ 
+-#if defined(XP_WIN) || defined(MOZ_WIDGET_GTK) || defined(XP_MACOSX)
++#if defined(XP_WIN) || defined(MOZ_WIDGET_GTK) || defined(XP_MACOSX) || \
++    defined(MOZ_WIDGET_PLAN9)
+   printf("  --headless         Run without a GUI.\n");
+ #endif
+ 
+@@ -4383,7 +4384,8 @@
+   }
+ 
+   if (gfxPlatform::IsHeadless()) {
+-#if defined(XP_WIN) || defined(MOZ_WIDGET_GTK) || defined(XP_MACOSX)
++#if defined(XP_WIN) || defined(MOZ_WIDGET_GTK) || defined(XP_MACOSX) || \
++    defined(MOZ_WIDGET_PLAN9)
+     printf_stderr("*** You are running in headless mode.\n");
+ #else
+     Output(

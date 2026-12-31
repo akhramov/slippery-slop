@@ -1,0 +1,22 @@
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -7769,7 +7769,7 @@
+   value: false
+   mirror: always
+ 
+-#if defined(MOZ_WIDGET_GTK) || defined(MOZ_WIDGET_ANDROID)
++#if defined(MOZ_WIDGET_GTK) || defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_PLAN9)
+   # -1 = disabled (no preblend, original behavior)
+   #  0 = sRGB transfer
+   # >0 = value/100.0 exponent
+@@ -11980,7 +11980,9 @@
+ - name: media.cubeb.sandbox
+   type: bool
+   mirror: always
+-#if defined(XP_LINUX) || defined(XP_WIN) || defined(XP_MACOSX)
++#if defined(MOZ_PLAN9)
++  value: false
++#elif defined(XP_LINUX) || defined(XP_WIN) || defined(XP_MACOSX)
+   value: true
+ #else
+   value: false

@@ -1,0 +1,26 @@
+--- a/third_party/rust/bindgen/ir/comp.rs
++++ b/third_party/rust/bindgen/ir/comp.rs
+@@ -203,7 +203,7 @@
+         match *self {
+             Field::Bitfields(BitfieldUnit { layout, .. }) => Some(layout),
+             Field::DataMember(ref data) => {
+-                ctx.resolve_type(data.ty).layout(ctx)
++                ctx.resolve_item_fallible(data.ty)?.expect_type().layout(ctx)
+             }
+         }
+     }
+@@ -1136,8 +1136,12 @@
+             }
+             CompFields::Before(ref raw_fields) => {
+                 for field in raw_fields {
+-                    let field_ty = ctx.resolve_type(field.0.ty);
+-                    if let Some(layout) = field_ty.layout(ctx) {
++                    // A member may still be being parsed, when this is in a template.
++                    let Some(item) = ctx.resolve_item_fallible(field.0.ty)
++                    else {
++                        continue;
++                    };
++                    if let Some(layout) = item.expect_type().layout(ctx) {
+                         callback(layout);
+                     }
+                 }

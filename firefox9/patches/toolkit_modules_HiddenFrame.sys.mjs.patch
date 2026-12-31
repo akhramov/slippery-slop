@@ -1,0 +1,13 @@
+--- a/toolkit/modules/HiddenFrame.sys.mjs
++++ b/toolkit/modules/HiddenFrame.sys.mjs
+@@ -92,7 +92,9 @@
+ 
+   #create() {
+     ensureCleanupRegistered();
+-    let chromeFlags = Ci.nsIWebBrowserChrome.CHROME_REMOTE_WINDOW;
++    let chromeFlags = Services.appinfo.browserTabsRemoteAutostart
++      ? Ci.nsIWebBrowserChrome.CHROME_REMOTE_WINDOW
++      : 0;
+     if (Services.appinfo.fissionAutostart) {
+       chromeFlags |= Ci.nsIWebBrowserChrome.CHROME_FISSION_WINDOW;
+     }

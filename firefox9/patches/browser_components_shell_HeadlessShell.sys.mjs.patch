@@ -1,0 +1,20 @@
+--- a/browser/components/shell/HeadlessShell.sys.mjs
++++ b/browser/components/shell/HeadlessShell.sys.mjs
+@@ -89,13 +89,15 @@
+ 
+     let doc = windowlessBrowser.document;
+     let browser = doc.createXULElement("browser");
+-    browser.setAttribute("remote", "true");
++    if (Services.appinfo.browserTabsRemoteAutostart) {
++      browser.setAttribute("remote", "true");
++      browser.setAttribute("maychangeremoteness", "true");
++    }
+     browser.setAttribute("type", "content");
+     browser.style.width = `${contentWidth}px`;
+     browser.style.minWidth = `${contentWidth}px`;
+     browser.style.height = `${contentHeight}px`;
+     browser.style.minHeight = `${contentHeight}px`;
+-    browser.setAttribute("maychangeremoteness", "true");
+     // Suppress initial about:blank so it can't race any explicit load below.
+     browser.setAttribute("nodefaultsrc", "true");
+     doc.documentElement.appendChild(browser);

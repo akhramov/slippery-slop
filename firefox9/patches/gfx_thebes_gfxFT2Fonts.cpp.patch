@@ -1,0 +1,12 @@
+--- a/gfx/thebes/gfxFT2Fonts.cpp
++++ b/gfx/thebes/gfxFT2Fonts.cpp
+@@ -8,6 +8,9 @@
+ #elif defined(XP_WIN)
+ #  include "gfxWindowsPlatform.h"
+ #  define gfxToolkitPlatform gfxWindowsPlatform
++#elif defined(MOZ_WIDGET_PLAN9)
++#  include "gfxPlatformPlan9.h"
++#  define gfxToolkitPlatform gfxPlatformPlan9
+ #elif defined(ANDROID)
+ #  include "gfxAndroidPlatform.h"
+ #  define gfxToolkitPlatform gfxAndroidPlatform

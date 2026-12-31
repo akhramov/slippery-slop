@@ -1,0 +1,12 @@
+--- a/toolkit/library/rust/shared/lib.rs
++++ b/toolkit/library/rust/shared/lib.rs
+@@ -3,6 +3,9 @@
+ // file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+ extern crate geckoservo;
++extern crate cubeb_plan9;
++extern crate ffvpx_plan9;
++extern crate rio;
+ 
+ extern crate abridged_certs;
+ extern crate app_collator_glue;

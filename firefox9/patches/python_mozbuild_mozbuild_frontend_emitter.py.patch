@@ -1,0 +1,23 @@
+--- a/python/mozbuild/mozbuild/frontend/emitter.py
++++ b/python/mozbuild/mozbuild/frontend/emitter.py
+@@ -785,6 +785,12 @@
+         is_framework = context.get("IS_FRAMEWORK")
+ 
+         soname = context.get("SONAME")
++        symbols_file = context.get("SYMBOLS_FILE")
++
++        if context.config.substs.get("MOZ_PLAN9"):
++            # There are only static programs, so what would be a shared library is
++            # linked into whatever uses it.
++            shared_lib = shared_name = soname = is_framework = symbols_file = None
+ 
+         lib_defines = context.get("LIBRARY_DEFINES")
+ 
+@@ -887,7 +893,6 @@
+                         context,
+                     )
+ 
+-            symbols_file = context.get("SYMBOLS_FILE")
+             if symbols_file:
+                 if not shared_lib:
+                     raise SandboxValidationError(

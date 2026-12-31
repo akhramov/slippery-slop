@@ -1,0 +1,15 @@
+--- a/js/src/wasm/WasmJS.h
++++ b/js/src/wasm/WasmJS.h
+@@ -350,6 +350,12 @@
+   bool isShared() const;
+   bool isHuge() const;
+   bool movingGrowable() const;
++  // Whether instances have to be told when the memory grows.
++  bool needsGrowObservers() const;
++#ifdef MOZ_PLAN9
++  // Tells instances about a buffer that has grown without its memory.
++  static void bufferResized(JSContext* cx, ArrayBufferObject* buffer);
++#endif
+   size_t boundsCheckLimit() const;
+   wasm::PageSize pageSize() const;
+ 

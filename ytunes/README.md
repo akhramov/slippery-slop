@@ -4,6 +4,14 @@ Syncs music and podcasts to an iPod classic, looks like old iTunes, and uses abo
 with 20,000 songs), plus the picture shared with the compositor: 3 MB for a window of 1100 × 720.
 Written in Lean 4, with no C of its own.
 
+![The music library, with artists and albums above the songs](screenshots/music.png)
+
+| Podcasts | Find podcasts | iPod |
+| --- | --- | --- |
+| [![Followed podcasts and their episodes](screenshots/podcasts.png)](screenshots/podcasts.png) | [![All podcasts of a catalogue](screenshots/find-podcasts.png)](screenshots/find-podcasts.png) | [![Songs on the iPod and the space left](screenshots/ipod.png)](screenshots/ipod.png) |
+
+The music in the pictures is made up.
+
 - Music library from a folder, with an artist and album browser, search and tick boxes for what to sync.
 - Podcasts from Apple, NRK and Sveriges Radio, from sources of your own, or from any feed address.
 - Scrobbles to Last.fm what was played on the iPod.

@@ -63,6 +63,45 @@ def checkModel (i : Ipod) : IO Unit := do
   if ["1265", "1266", "1267", "1268", "129a", "12a0"].contains (((((← usb i).map (·.1)).getD "").splitOn ":").getD 1 "") then
     throw (IO.userError "This iPod model is not supported, only the iPod classic is")
 
+/-! ### The clock
+
+As libgpod does it (`tools/ipod-scsi.c`); Apple has not documented it. -/
+
+/-- WRITE BUFFER, which despite its name has nothing to do with what is stored on the disk. The second
+byte has to stay 1, "vendor specific": others replace a device's firmware. -/
+def clockCommand : List UInt8 := [0x3b, 1, 0, 0x0c, 0, 0, 0, 0, 12, 0]
+
+/-- Local time as the iPod wants it: year, day of the year from 0, quarters of an hour east of UTC,
+hour, minute, second and summer time. -/
+def clockData (now offset : Int) (summer : Bool) : List UInt8 :=
+  let secs := (now + offset).toNat
+  let (year, day) := (List.range 400).foldl (init := (1970, secs / 86400)) fun (y, d) _ =>
+    let n := if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) then 366 else 365
+    if d < n then (y, d) else (y + 1, d - n)
+  let byte (n : Nat) := UInt8.ofNat (n % 256)
+  [byte (year / 256), byte year, byte (day / 256), byte day, byte ((offset / 900) % 256).toNat,
+    byte (secs / 3600 % 24), byte (secs / 60 % 60), byte (secs % 60), if summer then 1 else 0, 0, 0, 0]
+
+/-- The command announces as many bytes as there are. -/
+theorem length_clockData (now offset : Int) (summer : Bool) :
+    (clockData now offset summer).length = (clockCommand.getD 8 0).toNat := by
+  simp [clockData, clockCommand]
+
+/-- Sets the clock of the iPod behind a disk. Only an administrator may. -/
+def setClockOf (dev : String) : IO String := do
+  unless ((← os.usb dev).map (·.1.startsWith "05ac:12")).getD false do throw (IO.userError s!"{dev} is not an iPod")
+  let now ← Sys.now
+  let (offset, summer) ← Sys.localZone now
+  os.command dev ⟨clockCommand.toArray⟩ ⟨(clockData now offset summer).toArray⟩
+  return "The iPod's clock is set"
+
+/-- The same for everybody else, who are asked for their password. -/
+def setClock (i : Ipod) : IO String := do
+  if i.dev == "" then throw (IO.userError "A folder has no clock")
+  Sys.progress 0 "Setting the iPod's clock: waiting for your password"
+  os.asAdmin #["set-clock", i.dev] (← Sys.env "YTUNES_JOB").isSome
+  return "The iPod's clock is set"
+
 def itunes (i : Ipod) : String := s!"{i.mount}/iPod_Control/iTunes"
 def dbPath (i : Ipod) : String := itunes i ++ "/iTunesDB"
 

@@ -36,6 +36,7 @@ inductive Action
   | lookUp
   | removeCopies
   | saveMusic | connect | finishConnect | disconnect
+  | clock (on : Bool)
   | drag | close
 
 structure State where
@@ -356,6 +357,7 @@ private def act (a : Action) : M Unit := do
     startJob ["lastfm-begin"]
   | .finishConnect => startJob ["lastfm-finish"]
   | .disconnect => for n in ["lastfm_session", "lastfm_user", "lastfm_token"] do Config.set n ""
+  | .clock on => Config.set "clock" (if on then "1" else "")
   | .drag => s.window.drag
   | .close => modify ({ · with over := true })
 
@@ -639,6 +641,12 @@ private def settings (s : State) (r : Rect) : P Unit := do
     button ⟨x, r.y + 230, 110, 24⟩ "Connect" (idle s .connect)
     let waiting := (← Config.get "lastfm_token") != ""
     button ⟨x + 118, r.y + 230, 110, 24⟩ "Finish" (if waiting then idle s .finishConnect else none)
+  let clock := (← Config.get "clock") == "1"
+  label (r.y + 280) "Clock" true
+  tickBox (x - 5) (r.y + 304) clock (.clock !clock)
+  discard (text ⟨x + 20, r.y + 304, w - 20, 20⟩ "Set the iPod's clock when syncing" ink)
+  spot ⟨x + 17, r.y + 304, 220, 20⟩ (.clock !clock)
+  label (r.y + 326) "Every sync will ask for your password, as Linux lets only administrators do this."
 
 private def toolbar (s : State) (w : Int) (framed : Bool) : P Unit := do
   let r : Rect := ⟨0, 0, w, 54⟩

@@ -25,7 +25,7 @@ the checks that Lean's runtime makes on itself stay in, which helps when changin
 
 Start it without arguments for the window. The same work can be done from a terminal:
 
-    ytunes scan | sync | dedup | inspect | mount | eject | refresh
+    ytunes scan | sync | clock | dedup | inspect | mount | eject | refresh
     ytunes search <words or feed address>
     ytunes search-in <catalogue> <words>
     ytunes index [<catalogue>]
@@ -33,6 +33,9 @@ Start it without arguments for the window. The same work can be done from a term
 
 - FLAC, Ogg and Opus are converted with `ffmpeg`, which has to be installed for those.
 - Last.fm needs an API key and secret of your own, entered in Settings.
+- The iPod's clock can be set by every sync (in Settings, off at first) or with `ytunes clock`. Linux
+  allows that to administrators only, so `sudo` asks for your password, in a window that needs `zenity`.
+  Only `ytunes set-clock` runs as administrator: it checks that the disk is an iPod, sends it the time and ends.
 - Everything is kept in `$XDG_DATA_HOME/ytunes` (usually `~/.local/share/ytunes`) as text files.
 - A song that is in the music folder several times is shown once: same artist, title, album, disc and
   track, and lengths within three seconds. Lossless files are preferred, then better bitrates. No file is

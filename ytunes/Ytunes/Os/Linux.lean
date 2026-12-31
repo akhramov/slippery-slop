@@ -24,6 +24,7 @@ private def nrClose : USize := 3
 private def nrSeek : USize := 8
 private def nrReadAt : USize := 17
 private def nrWriteAt : USize := 18
+private def nrControl : USize := 16
 private def nrFsync : USize := 74
 private def nrStatfs : USize := 137
 private def nrSocket : USize := 41
@@ -327,6 +328,34 @@ private def eject (device : String) : IO Bool := do
   let some drive := (answer.splitOn "'")[1]? | return false
   return (← call drive "org.freedesktop.UDisks2.Drive.Eject" #["{}"]).isSome
 
+/-- `struct sg_io_hdr` for sending data: no room for error details, and ten seconds to answer. -/
+def scsiHeader (command commandLen data dataLen : Nat) : List UInt8 :=
+  Bytes.le 4 0x53 ++ Bytes.le 4 0xfffffffe ++ Bytes.le 1 commandLen ++ Bytes.le 3 0 ++ Bytes.le 4 dataLen ++
+    Bytes.le 8 data ++ Bytes.le 8 command ++ Bytes.le 8 0 ++ Bytes.le 4 10000 ++ Bytes.le 44 0
+
+theorem length_scsiHeader (c n d m : Nat) : (scsiHeader c n d m).length = 88 := by simp [scsiHeader]
+
+private def command (device : String) (command data : ByteArray) : IO Unit := do
+  -- For reading, and without waiting for the disk.
+  let f ← openWith 0x800 device
+  let header := bytes (scsiHeader (← address command).toNat command.size (← address data).toNat data.size)
+  let r ← syscall nrControl (fd f) 0x2285 (← address header)
+  keep command; keep data; keep header
+  close f
+  unless r == 0 do throw (IO.userError s!"Linux did not pass the command on to {device}")
+  -- The lowest bit of `info` tells of any error.
+  unless header.get! 80 &&& 1 == 0 do throw (IO.userError s!"{device} refused the command")
+
+/-- `sudo` does the asking and the checking. It runs this program again (see `Main.lean`) to show the
+window, whose answer goes straight to `sudo`. -/
+private def asAdmin (args : Array String) (window : Bool) : IO Unit := do
+  let program := (← IO.appPath).toString
+  let o ← try IO.Process.output { cmd := "sudo", args := (if window then #["-A"] else #[]) ++ #["--", program] ++ args
+                                  env := if window then #[("SUDO_ASKPASS", some program), ("YTUNES_ASK", some "1")] else #[] }
+    catch _ => throw (IO.userError "sudo is not installed")
+  if o.exitCode != 0 then
+    throw (IO.userError (((o.stderr.splitOn "\n").filter (· != "")).getLast?.getD "sudo failed"))
+
 /-! ### Starting -/
 
 /-- Lean's allocator takes a 4 MB huge page unless told otherwise, and only looks at the environment
@@ -359,7 +388,7 @@ private def prepare : IO Unit := do
   for p in parts do keep p
 
 def os : Os := {
-  name := "Linux", openRead := openWith 0, openChange := openWith 2, close, size, readAt, writeAt, flush, flushVolume, space, dial, send, receive, prepare, disks, loose, usb, mount, unmount, eject
+  name := "Linux", openRead := openWith 0, openChange := openWith 2, close, size, readAt, writeAt, flush, flushVolume, space, dial, send, receive, prepare, disks, loose, usb, mount, unmount, eject, command, asAdmin
   self := "/proc/self/exe"
   browse := fun address => discard (run "xdg-open" #[address])
   now := return (← time 0).1

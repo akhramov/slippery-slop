@@ -76,6 +76,11 @@ structure Os where
   unmount : (device folder : String) → IO Bool
   /-- Tells an unmounted disk that it can go, which some show on their screen. Returns whether that worked. -/
   eject : (device : String) → IO Bool
+  /-- Sends a SCSI command with some data to the device behind a disk. The disk is only opened for reading,
+  so this cannot change what is stored on it. Systems tend to allow it for administrators only. -/
+  command : (device : String) → (command data : ByteArray) → IO Unit
+  /-- Runs this program as administrator after asking for the password, in a window or in the terminal. -/
+  asAdmin : (args : Array String) → (window : Bool) → IO Unit
   /-- A path that opens the running program's own file, even if another has taken its place. -/
   self : String
   /-- Shows a web address in the user's browser. -/

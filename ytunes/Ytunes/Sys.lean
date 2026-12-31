@@ -74,8 +74,8 @@ def run (cmd : String) (args : Array String) : IO Bool := do
     return (← c.wait) == 0
   catch _ => return false
 
-/-- Seconds east of UTC at `at_`, given a zone file. -/
-def zoneOffset (z : ByteArray) (at_ : Int) : Option Int := do
+/-- Seconds east of UTC at `at_` and whether that is summer time, given a zone file. -/
+def zone (z : ByteArray) (at_ : Int) : Option (Int × Bool) := do
   let be (o n : Nat) : Option Nat := if o + n ≤ z.size then some ((z.extract o (o + n)).foldl (fun v b => v * 256 + b.toNat) 0) else none
   let signed (v bits : Nat) : Int := if v ≥ 2 ^ (bits - 1) then (v : Int) - 2 ^ bits else v
   guard (z.extract 0 4 == "TZif".toUTF8)
@@ -90,9 +90,12 @@ def zoneOffset (z : ByteArray) (at_ : Int) : Option Int := do
   for i in [0:times] do
     if signed (← be (base + i * wide) wide) (8 * wide) > at_ then break
     kind ← be (base + times * wide + i) 1
-  return signed (← be (base + times * (wide + 1) + kind * 6) 4) 32
+  let entry := base + times * (wide + 1) + kind * 6
+  return (signed (← be entry 4) 32, (← be (entry + 4) 1) != 0)
 
-def utcOffset (at_ : Int) : IO Int := return ((← read? "/etc/localtime").bind (zoneOffset · at_)).getD 0
+def localZone (at_ : Int) : IO (Int × Bool) := return ((← read? "/etc/localtime").bind (zone · at_)).getD (0, false)
+
+def utcOffset (at_ : Int) : IO Int := return (← localZone at_).1
 
 /-! ### Progress
 

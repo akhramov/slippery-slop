@@ -168,8 +168,11 @@ def run (ipod : Ipod) : IO String := do
   discard (Device.firewireId ipod)
   IO.FS.createDirAll (Device.itunes ipod)
   let mut notes := []
+  -- First, while whoever clicked is still there to type a password.
+  if (← Config.get "clock") == "1" then
+    if let .error e := ← (Device.setClock ipod).toBaseIO then notes := [s!"The iPod's clock was not set: {e}"]
   let news ← Podcast.refresh false
-  if Text.contains news "Could not" then notes := [news]
+  if Text.contains news "Could not" then notes := notes ++ [news]
   Sys.progress 0 "Comparing with the iPod"
 
   -- What should be there.

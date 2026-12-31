@@ -1,3 +1,4 @@
+import Ytunes.Device
 import Ytunes.Itdb
 import Ytunes.Lastfm
 open Itdb
@@ -35,6 +36,9 @@ def main (args : List String) : IO UInt32 := do
     named "F00/YT0123456789abcde.mp3" == none && named "F00/XT0123456789abcdef.mp3" == none && named "YT0123456789abcdef/ABCD.mp3" == none && named "" == none)
   let messy := makeTrack { id := 1, key := 0, kind := .mp3, path := "a", title := "Some  Song ", artist := " A\u030ase", album := "Bla\u030a " }
   check "stray spaces do not make another song" (identity messy == identityOf "Some Song" "Åse" "Blå" && identity messy != identityOf "Some" "Åse" "Blå")
+  check "clock in winter" (Device.clockData 1798725005 3600 false == [0x07, 0xea, 0x01, 0x6c, 4, 14, 50, 5, 0, 0, 0, 0])
+  check "clock in a leap year" (Device.clockData 1719792000 7200 true == [0x07, 0xe8, 0, 182, 8, 2, 0, 0, 1, 0, 0, 0])
+  check "clock west of UTC" (Device.clockData 1767225600 (-12600) false == [0x07, 0xe9, 0x01, 0x6c, 242, 20, 30, 0, 0, 0, 0, 0])
   let bad (b : ByteArray) := match parse b with | .error _ => true | .ok _ => false
   check "damage is refused" (bad "garbage garbage garbage".toUTF8 && bad ⟨#[109, 104, 98, 100, 16, 0, 0, 0, 255, 255, 0, 0]⟩ && !bad .empty)
   match args with

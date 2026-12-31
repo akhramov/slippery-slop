@@ -312,6 +312,21 @@ private def unmount (device folder : String) : IO Bool := do
   if ← run "udisksctl" #["unmount", "-b", device] then return true
   run "umount" #[folder]
 
+/-- Asks udisks over D-Bus, as `udisksctl` cannot do this and the disk itself is only open to root. -/
+private def eject (device : String) : IO Bool := do
+  let call (object method : String) (args : Array String) : IO (Option String) := do
+    try
+      let o ← IO.Process.output { cmd := "gdbus", args := #["call", "--system", "--dest", "org.freedesktop.UDisks2",
+        "--object-path", object, "--method", method] ++ args }
+      return if o.exitCode == 0 then some o.stdout else none
+    catch _ => return none
+  let name := (device.splitOn "/").getLast?.getD ""
+  let some answer ← call s!"/org/freedesktop/UDisks2/block_devices/{name}" "org.freedesktop.DBus.Properties.Get"
+    #["org.freedesktop.UDisks2.Block", "Drive"] | return false
+  -- The answer looks like `(<objectpath '/org/freedesktop/UDisks2/drives/Some_disk'>,)`.
+  let some drive := (answer.splitOn "'")[1]? | return false
+  return (← call drive "org.freedesktop.UDisks2.Drive.Eject" #["{}"]).isSome
+
 /-! ### Starting -/
 
 /-- Lean's allocator takes a 4 MB huge page unless told otherwise, and only looks at the environment
@@ -344,7 +359,7 @@ private def prepare : IO Unit := do
   for p in parts do keep p
 
 def os : Os := {
-  name := "Linux", openRead := openWith 0, openChange := openWith 2, close, size, readAt, writeAt, flush, flushVolume, space, dial, send, receive, prepare, disks, loose, usb, mount, unmount
+  name := "Linux", openRead := openWith 0, openChange := openWith 2, close, size, readAt, writeAt, flush, flushVolume, space, dial, send, receive, prepare, disks, loose, usb, mount, unmount, eject
   self := "/proc/self/exe"
   browse := fun address => discard (run "xdg-open" #[address])
   now := return (← time 0).1

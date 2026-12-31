@@ -127,10 +127,11 @@ def describe (db : Itdb.Db) : IO String := do
 
 def inspect (i : Ipod) : IO String := do describe (← openDb i)
 
-/-- Flushes and unmounts, so that the iPod can be unplugged. -/
+/-- Flushes, unmounts and ejects, so that the iPod can be unplugged. -/
 def eject (i : Ipod) : IO String := do
   Sys.syncFs i.mount
-  if i.dev != "" && (← os.unmount i.dev i.mount) then return "You can unplug the iPod now"
+  if i.dev != "" && (← os.unmount i.dev i.mount) then
+    return if ← os.eject i.dev then "You can unplug the iPod now" else "You can unplug the iPod now, even if it still says connected"
   throw (IO.userError s!"Everything is saved, but {i.mount} could not be unmounted. Unmount it yourself before unplugging")
 
 end Device

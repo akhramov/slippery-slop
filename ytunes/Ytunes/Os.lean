@@ -74,6 +74,8 @@ structure Os where
   mount : (device : String) → IO Bool
   /-- Makes a disk safe to unplug. Returns whether that worked. -/
   unmount : (device folder : String) → IO Bool
+  /-- Tells an unmounted disk that it can go, which some show on their screen. Returns whether that worked. -/
+  eject : (device : String) → IO Bool
   /-- A path that opens the running program's own file, even if another has taken its place. -/
   self : String
   /-- Shows a web address in the user's browser. -/

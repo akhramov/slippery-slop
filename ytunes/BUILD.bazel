@@ -1,0 +1,219 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+load("@rules_lean4//lean:defs.bzl", "lean_proof_test")
+load("//tools/lean:static.bzl", "lean_c")
+load(":modules.bzl", "lean_module", "source_list")
+
+package(default_visibility = ["//visibility:private"])
+
+# Modules and what they import.
+MODULES = {
+    "Main": [":Ytunes/App"],
+    "Tests": [
+        ":Ytunes/Itdb",
+        ":Ytunes/Lastfm",
+    ],
+    "Ytunes/App": [
+        ":Ytunes/Draw",
+        ":Ytunes/Sync",
+        ":Ytunes/Window/Platform",
+    ],
+    "Ytunes/Bytes": [],
+    "Ytunes/Config": [":Ytunes/Sys"],
+    "Ytunes/Data": [":Ytunes/Sys"],
+    "Ytunes/Device": [
+        ":Ytunes/Itdb",
+        ":Ytunes/Table",
+    ],
+    "Ytunes/Draw": [
+        ":Ytunes/Font",
+        ":Ytunes/Scan",
+    ],
+    "Ytunes/Font": [":Ytunes/Sys"],
+    "Ytunes/Http": [
+        ":Ytunes/Md5",
+        ":Ytunes/Sys",
+        ":Ytunes/Tls",
+    ],
+    "Ytunes/Itdb": [
+        ":Ytunes/Plan",
+        ":Ytunes/Scan",
+        ":Ytunes/Sha1",
+        ":Ytunes/Text",
+    ],
+    "Ytunes/Keysyms": [],
+    "Ytunes/Lastfm": [
+        ":Ytunes/Config",
+        ":Ytunes/Data",
+        ":Ytunes/Http",
+    ],
+    "Ytunes/Library": [
+        ":Ytunes/Plan",
+        ":Ytunes/Table",
+        ":Ytunes/Tags",
+    ],
+    "Ytunes/Md5": [],
+    "Ytunes/Memory": [":Ytunes/Scan"],
+    "Ytunes/Os": [],
+    "Ytunes/Os/Linux": [
+        ":Ytunes/Bytes",
+        ":Ytunes/Memory",
+        ":Ytunes/Os",
+    ],
+    "Ytunes/Plan": [],
+    "Ytunes/Platform": [":Ytunes/Os/Linux"],
+    "Ytunes/Podcast": [
+        ":Ytunes/Sources",
+        ":Ytunes/Table",
+    ],
+    "Ytunes/Scan": [],
+    "Ytunes/Sha1": [":Ytunes/Scan"],
+    "Ytunes/Source": [
+        ":Ytunes/Data",
+        ":Ytunes/Http",
+        ":Ytunes/Table",
+    ],
+    "Ytunes/Sync": [
+        ":Ytunes/Device",
+        ":Ytunes/Lastfm",
+        ":Ytunes/Library",
+        ":Ytunes/Podcast",
+    ],
+    "Ytunes/Sys": [
+        ":Ytunes/Platform",
+        ":Ytunes/Text",
+    ],
+    "Ytunes/Table": [
+        ":Ytunes/Scan",
+        ":Ytunes/Sys",
+    ],
+    "Ytunes/Tags": [":Ytunes/Sys"],
+    "Ytunes/Text": [":Ytunes/Scan"],
+    "Ytunes/Tls": [
+        ":Ytunes/Memory",
+        ":Ytunes/Os",
+    ],
+    "Ytunes/Window": [":Ytunes/Os"],
+    "Ytunes/Window/Platform": [":Ytunes/Window/Wayland"],
+    "Ytunes/Window/Wayland": [
+        ":Ytunes/Os/Linux",
+        ":Ytunes/Sys",
+        ":Ytunes/Window/Xkb",
+    ],
+    "Ytunes/Window/Xkb": [
+        ":Ytunes/Keysyms",
+        ":Ytunes/Text",
+        ":Ytunes/Window",
+    ],
+}
+
+[
+    lean_module(
+        name = name,
+        deps = deps,
+    )
+    for name, deps in MODULES.items()
+]
+
+# Podcast sources are whatever files are there. Git ignores the private ones.
+SOURCES = [
+    src.removesuffix(".lean")
+    for src in glob(
+        [
+            "Ytunes/Sources/*.lean",
+            "Ytunes/Sources/Private/*.lean",
+        ],
+        allow_empty = True,
+    )
+]
+
+[
+    lean_module(
+        name = name,
+        deps = ["Ytunes/Source"],
+    )
+    for name in SOURCES
+]
+
+source_list(
+    name = "source_list",
+    modules = [name.replace("/", ".") for name in SOURCES],
+)
+
+lean_module(
+    name = "Ytunes/Sources",
+    src = ":source_list",
+    deps = ["Ytunes/Source"] + SOURCES,
+)
+
+# Checks every declaration again with Lean's kernel, and that none rests on `sorry` or an axiom
+# other than Lean's own.
+lean_proof_test(
+    name = "proofs",
+    size = "medium",
+    deps = [name for name in MODULES if name.startswith("Ytunes/")] + SOURCES + ["Ytunes/Sources"],
+)
+
+# Programs. `-c opt` leaves out the checks that Lean's runtime makes on itself.
+COPTS = [
+    "-O2",
+    "-w",
+    "-fno-stack-protector",
+    "-ffunction-sections",
+    "-fdata-sections",
+]
+
+LINKOPTS = [
+    "-static",
+    "-no-pie",
+    "-s",
+    "-Wl,--gc-sections",
+]
+
+lean_c(
+    name = "main_c",
+    module = ":Main",
+)
+
+cc_binary(
+    name = "ytunes_without_fonts",
+    srcs = [":main_c"],
+    copts = COPTS,
+    linkopts = LINKOPTS,
+    deps = ["//tools/lean:runtime"],
+)
+
+# The fonts go to the end of the program, followed by where each of them starts.
+genrule(
+    name = "ytunes",
+    srcs = [
+        ":ytunes_without_fonts",
+        "fonts/DejaVuSans.ttf",
+        "fonts/DejaVuSans-Bold.ttf",
+    ],
+    outs = ["bin/ytunes"],
+    cmd = """
+set -- $(SRCS)
+regular=$$(wc -c < $$1)
+bold=$$((regular + $$(wc -c < $$2)))
+cat $$1 $$2 $$3 > $@
+printf "$$(printf '%016x%016x' $$regular $$bold | sed 's/../\\\\x&/g')" >> $@
+""",
+    executable = True,
+    visibility = ["//visibility:public"],
+)
+
+lean_c(
+    name = "tests_c",
+    module = ":Tests",
+)
+
+cc_test(
+    name = "tests",
+    size = "small",
+    srcs = [":tests_c"],
+    copts = COPTS,
+    linkopts = LINKOPTS,
+    linkstatic = True,
+    deps = ["//tools/lean:runtime"],
+)

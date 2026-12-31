@@ -1,0 +1,6 @@
+# Aspect's rc for vanilla `bazel`, maintained by `aspect setup bazelrc`.
+try-import %workspace%/.aspect/bazelrc
+
+common --enable_bzlmod
+build --verbose_failures
+test --test_output=errors

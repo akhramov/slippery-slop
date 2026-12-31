@@ -1,0 +1,6 @@
+load(":static.bzl", "lean_runtime")
+
+lean_runtime(
+    name = "runtime",
+    visibility = ["//visibility:public"],
+)

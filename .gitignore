@@ -1,0 +1,8 @@
+/bazel-*
+/build/
+# Podcast sources that are nobody else's business.
+/ytunes/Ytunes/Sources/Private/
+# Editors.
+*~
+.#*
+\#*#

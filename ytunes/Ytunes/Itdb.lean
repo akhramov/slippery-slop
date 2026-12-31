@@ -206,8 +206,8 @@ end Rec
 def identityOf (title artist album : String) : UInt64 :=
   [title, artist, album].foldl (fun h s => Text.fnv h (Text.sortKey s false).toUTF8) 0
 
-/-- Same song, whoever copied it. -/
-def identity (t : Track) : UInt64 := identityOf (t.string TITLE) (t.string ARTIST) (t.string ALBUM)
+/-- Same song, whoever copied it. Other programs keep stray spaces in names, which the library does not. -/
+def identity (t : Track) : UInt64 := identityOf (Text.clean (t.string TITLE)) (Text.clean (t.string ARTIST)) (Text.clean (t.string ALBUM))
 
 structure Db where
   head : ByteArray := .empty

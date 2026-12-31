@@ -33,6 +33,8 @@ def main (args : List String) : IO UInt32 := do
   let named (p : String) (podcast := none) := (makeTrack { id := 1, key := 0, kind := .mp3, path := p, title := "x", podcast }).key
   check "own files" (named "iPod_Control/Music/F00/YT0123456789abCDEF.mp3" == some 0x0123456789abcdef && named "YT0123456789abcdef" == some 0x0123456789abcdef &&
     named "F00/YT0123456789abcde.mp3" == none && named "F00/XT0123456789abcdef.mp3" == none && named "YT0123456789abcdef/ABCD.mp3" == none && named "" == none)
+  let messy := makeTrack { id := 1, key := 0, kind := .mp3, path := "a", title := "Some  Song ", artist := " A\u030ase", album := "Bla\u030a " }
+  check "stray spaces do not make another song" (identity messy == identityOf "Some Song" "Åse" "Blå" && identity messy != identityOf "Some" "Åse" "Blå")
   let bad (b : ByteArray) := match parse b with | .error _ => true | .ok _ => false
   check "damage is refused" (bad "garbage garbage garbage".toUTF8 && bad ⟨#[109, 104, 98, 100, 16, 0, 0, 0, 255, 255, 0, 0]⟩ && !bad .empty)
   match args with

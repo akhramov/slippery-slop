@@ -9,6 +9,7 @@ No support, no promises, no roadmap.
 
 - [`ytunes`](ytunes): syncs music and podcasts to an iPod classic, in Lean 4
 - [`burrow`](burrow): a web browser for 9front (Plan 9), based on Mozilla's open source code
+- [`emacs9`](emacs9): GNU Emacs for 9front, an unofficial port. This folder, and no other, is under the GPL
 - [`kobold`](kobold): converts MOBI books and PDFs on a Kobo reader, in Lean 4
 - [`leanleet`](leanleet): adds Lean 4 to the languages on LeetCode, with an extension for Firefox
 

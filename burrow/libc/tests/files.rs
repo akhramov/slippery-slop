@@ -247,8 +247,25 @@ fn changes() {
     let mode = |m| unsafe { chmod(c(f).as_ptr(), m) } == 0;
     let ok = mode(0o400) && stat_at(f).is_some_and(|st| st.st_mode & 0o777 == 0o400);
     check("chmod", ok && mode(0o600));
+    // As gnulib does it, to be sure that it is no link.
+    let ok = unsafe {
+        let fd = libc::open(c(f).as_ptr(), O_PATH | O_NOFOLLOW | O_CLOEXEC);
+        let link = readlinkat(fd, c"".as_ptr(), [0; 9].as_mut_ptr(), 9) == -1 && *__errno_location() == ENOENT;
+        let ok = chmod(c(&format!("/proc/self/fd/{fd}")).as_ptr(), 0o440) == 0;
+        close(fd);
+        link && ok && stat_at(f).is_some_and(|st| st.st_mode & 0o777 == 0o440)
+    };
+    check("chmod by number", ok && mode(0o600));
     let may = |m| unsafe { access(c(f).as_ptr(), m) } == 0;
     check("access", may(F_OK) && may(R_OK | W_OK) && !may(X_OK) && mode(0o700) && may(X_OK) && mode(0o600));
+    let ok = unsafe {
+        let old = umask(0o077);
+        let (file, folder) = (format!("{TOP}/own"), format!("{TOP}/ours"));
+        let ok = close(libc::open(c(&file).as_ptr(), O_CREAT | O_WRONLY, 0o666)) && mkdir(c(&folder).as_ptr(), 0o777) == 0;
+        let is = |path: &str, mode| stat_at(path).is_some_and(|st| st.st_mode & 0o777 == mode);
+        umask(old) == 0o077 && ok && is(&file, 0o600) && is(&folder, 0o700)
+    };
+    check("umask", ok);
     let _ = fs::remove_dir_all(TOP);
 }
 

@@ -6,10 +6,11 @@ use crate::mapped::{self, Mapping};
 use crate::objects::*;
 use crate::p9::{self, *};
 use crate::shared::*;
+use crate::signals;
 use crate::stat::Path;
 use core::cell::{Cell, UnsafeCell};
 use core::ffi::{c_int, c_ulong, c_void, CStr};
-use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering::*};
+use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicU8, Ordering::*};
 use crate::linux::*;
 
 /// All zeros is a new one.
@@ -22,6 +23,9 @@ pub struct Program {
     ended: Cell<bool>,
     /// It was sent this.
     signal: Cell<c_int>,
+    /// It has asked for signals, and these are those that other programs have sent it.
+    pub signals: Cell<bool>,
+    pub sent: AtomicU64,
     /// Its parent knows.
     reaped: Cell<bool>,
     /// A helper of the parent's waits for its end.
@@ -314,6 +318,8 @@ pub fn fork() -> Result {
         }
         child.pid.set(pid());
         ALONE.store(true, Relaxed);
+        signals::forked();
+        crate::tty::forked();
         crate::futex::forget_waiters();
         return Ok(0);
     }
@@ -385,6 +391,10 @@ pub fn wait_for(kind: c_int, pid: u32, options: c_int) -> Result<siginfo_t> {
 }
 
 impl Program {
+    pub fn is_over(&self) -> bool {
+        self.ended.get()
+    }
+
     /// Its own end of the pipe that says when it is gone, or 0
     pub fn life(&self) -> c_int {
         self.life.get()
@@ -406,7 +416,7 @@ pub struct Action {
     pub handler: usize,
     pub flags: c_ulong,
     restorer: usize,
-    mask: u64,
+    pub mask: u64,
 }
 
 const SIGNALS: usize = 65;
@@ -428,6 +438,9 @@ pub fn set_action(signal: c_int, to: Option<Action>) -> Result<Action> {
 }
 
 fn child_signal() {
+    if signals::on() {
+        return signals::send(SIGCHLD);
+    }
     let handler = ACTIONS.lock()[SIGCHLD as usize].handler;
     if handler <= SIG_IGN {
         return;
@@ -444,26 +457,33 @@ fn child_signal() {
     }
 }
 
+/// Whether it was there.
+pub fn end_other(pid: u32, signal: c_int) -> bool {
+    let s = enter();
+    if let Some(p) = s.programs.iter().find(|p| p.pid.get() == pid && !p.ended.get()) {
+        p.signal.set(signal);
+    }
+    drop(s);
+    note(pid, true)
+}
+
 pub fn kill(pid: c_int, signal: c_int) -> Result {
     if !(0..SIGNALS as c_int).contains(&signal) {
         return Err(Errno(EINVAL));
+    }
+    if let Some(r) = signals::on().then(|| signals::kill(pid, signal)).flatten() {
+        return r;
     }
     let pid = u32::try_from(pid).ok().filter(|&p| p > 0).ok_or(Errno(ESRCH))?;
     if pid == me().pid.get() && signal != 0 {
         end_group(b"killed", signal);
     }
-    let s = enter();
-    let p = s.programs.iter().find(|p| p.pid.get() == pid && !p.ended.get());
-    if let Some(p) = p.filter(|_| signal != 0) {
-        p.signal.set(signal);
-    }
-    drop(s);
     let there = match signal {
         0 => {
             let path = Text::<64>::of(&[b"/proc/"]).number(pid as u64).and(b"/status");
             p9::open(path.as_c(), O_RDONLY).map(p9::close).is_ok()
         }
-        _ => note(pid, true),
+        _ => end_other(pid, signal),
     };
     if there { Ok(0) } else { Err(Errno(ESRCH)) }
 }
@@ -472,6 +492,10 @@ pub fn kill(pid: c_int, signal: c_int) -> Result {
 pub fn raise(signal: c_int) -> Result {
     match signal {
         0 => Ok(0),
+        _ if signals::on() && signal != SIGABRT => {
+            signals::send(signal);
+            Ok(0)
+        }
         SIGABRT => end_group(b"abort", signal),
         _ => end_group(b"killed", signal),
     }

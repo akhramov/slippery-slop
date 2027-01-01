@@ -234,6 +234,9 @@ fn unlock() {
     if left == 0 && mine(Mine::Killed).load(Relaxed) != 0 {
         program::finish();
     }
+    if left == 0 {
+        crate::signals::deliver();
+    }
 }
 
 /// When this process has failed while inside.

@@ -4,7 +4,10 @@ load("@rules_rust//rust:defs.bzl", "rust_static_library")
 load("//burrow:plan9.bzl", "COPTS", "plan9_binary")
 load(":without.bzl", "without")
 
-package(default_visibility = ["//burrow:__subpackages__"])
+package(default_visibility = [
+    "//burrow:__subpackages__",
+    "//emacs9:__subpackages__",
+])
 
 PLAN9 = ["//burrow:plan9"]
 
@@ -15,6 +18,7 @@ TESTS = [
     "net",
     "probe",
     "programs",
+    "signals",
 ]
 
 # musl once more, from the sources that the toolchain has, with our way of making system calls.

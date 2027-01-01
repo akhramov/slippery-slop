@@ -3,7 +3,7 @@
 
 use crate::linux::*;
 use crate::p9::*;
-use crate::{futex, locals, memory, program, start, traps};
+use crate::{futex, locals, memory, program, signals, start, traps};
 use core::arch::{asm, global_asm};
 use core::ffi::{c_int, c_void, CStr};
 use core::sync::atomic::{AtomicI32, Ordering::*};
@@ -235,7 +235,7 @@ unsafe extern "C" fn noted(regs: *mut u64, message: *const core::ffi::c_char) {
         }
         program::finish();
     }
-    if traps::handle(regs, message) {
+    if signals::noted(message) || traps::handle(regs, message) {
         return;
     }
     // In amd64's ureg.h there are 15 registers, 4 selectors in one word, type and error before pc.

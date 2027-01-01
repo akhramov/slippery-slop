@@ -24,12 +24,14 @@ mod poll;
 mod process;
 mod program;
 mod shared;
+mod signals;
 mod sockets;
 mod spawn;
 mod start;
 mod stat;
 mod syscall;
 mod traps;
+mod tty;
 
 use p9::*;
 

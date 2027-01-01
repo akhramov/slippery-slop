@@ -157,6 +157,14 @@ impl Display {
         thread::spawn(move || read_keys(&keys, &to));
     }
 
+    /// Only the mouse, for a program that reads the keyboard in its own way.
+    pub fn listen_to_mouse(&'static self, to: impl Fn(Event) + Send + 'static) {
+        thread::spawn(move || {
+            self.read_mouse(&Mutex::new(Keys::default()), &to);
+            to(Event::new(Kind::Close));
+        });
+    }
+
     fn read_mouse(&self, keys: &Mutex<Keys>, to: &impl Fn(Event)) -> Option<()> {
         let mut file = OpenOptions::new().read(true).write(true).open("/dev/mouse").ok()?;
         let mut mouse = Mouse::default();

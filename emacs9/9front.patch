@@ -1,0 +1,212 @@
+--- a/configure
++++ b/configure
+@@ -16667,7 +16667,8 @@
+ 
+ fi
+ 
+-HAVE_BE_APP=no
++# The Haiku port's C code is used for rio, with a library in place of Haiku.
++HAVE_BE_APP=yes
+ if test "${opsys}" = "haiku" && test "${with_be_app}" = "yes"; then
+          ac_ext=cpp
+ ac_cpp='$CXXCPP $CPPFLAGS'
+@@ -17388,8 +17389,6 @@
+   window_system=haiku
+   with_xft=no
+   HAIKU_OBJ="$HAIKU_OBJ haikufns.o haikuterm.o haikumenu.o haikufont.o haikuselect.o haiku_io.o"
+-  HAIKU_CXX_OBJ="haiku_support.o haiku_font_support.o haiku_draw_support.o haiku_select.o"
+-  HAIKU_LIBS="-lbe -lgame -ltranslation -ltracker" # -lgame is needed for set_mouse_position.
+ 
+   if test "${with_native_image_api}" = yes; then
+ 
+@@ -32642,7 +32641,7 @@
+ 
+ ## Use termcap instead of terminfo?
+ ## Only true for: freebsd < 40000, ms-w32, msdos, netbsd < 599002500.
+-TERMINFO=yes
++TERMINFO=no
+ ## FIXME?  In the cases below where we unconditionally set
+ ## LIBS_TERMCAP="-lncurses", this overrides LIBS_TERMCAP = -ltinfo,
+ ## if that was found above to have tputs.
+--- a/lib-src/emacsclient.c
++++ b/lib-src/emacsclient.c
+@@ -55,7 +55,8 @@
+ # include <sys/socket.h>
+ # include <sys/un.h>
+ 
+-# define SOCKETS_IN_FILE_SYSTEM
++/* On Plan 9 programs that do not know each other talk over TCP:
++   SOCKETS_IN_FILE_SYSTEM stays undefined.  */
+ 
+ # define INVALID_SOCKET (-1)
+ # define HSOCKET int
+--- a/lisp/loadup.el
++++ b/lisp/loadup.el
+@@ -639,7 +639,7 @@
+                          ;; And if this branch is reached with
+                          ;; `system-type' set to Android, this is a
+                          ;; regular Emacs TTY build.  (bug#65339)
+-                         (eq system-type 'android))
++                         (memq system-type '(android plan9)))
+                      ;; Don't bother adding another name if we're just
+                      ;; building bootstrap-emacs.
+                      (member dump-mode '("pbootstrap"))))
+--- a/src/callproc.c
++++ b/src/callproc.c
+@@ -2040,7 +2040,7 @@
+   /* The Android shell is found under /system/bin, not /bin.  */
+   Vshell_file_name = build_string (sh ? sh : "/system/bin/sh");
+ #else
+-  Vshell_file_name = build_string (sh ? sh : "/bin/sh");
++  Vshell_file_name = build_string (sh ? sh : "/bin/rc");
+ #endif
+ 
+   Lisp_Object gamedir = Qnil;
+--- a/src/dispnew.c
++++ b/src/dispnew.c
+@@ -7308,7 +7308,8 @@
+ #endif
+ 
+ #ifdef HAVE_HAIKU
+-  if (!inhibit_window_system && !will_dump_p ())
++  extern bool emacs9_has_window (void);
++  if (!inhibit_window_system && !will_dump_p () && emacs9_has_window ())
+     {
+       Vinitial_window_system = Qhaiku;
+       return;
+--- a/src/dynlib.c
++++ b/src/dynlib.c
+@@ -269,28 +269,39 @@
+ 
+ #elif defined HAVE_UNISTD_H
+ 
+-/* POSIX systems.  */
++/* Plan 9 loads no libraries.  The modules that are linked into Emacs are
++   found by their files' names.  */
+ 
+-#include <dlfcn.h>
++#include <string.h>
++
++extern int emacs_module_init (void *);
++extern int plugin_is_GPL_compatible;
++
++static char const ghostel[] = "ghostel-module.so";
+ 
+ dynlib_handle_ptr
+ dynlib_open (const char *path)
+ {
+-  return dlopen (path, RTLD_LAZY | RTLD_GLOBAL);
++  char const *slash = strrchr (path, '/');
++  return strcmp (slash ? slash + 1 : path, ghostel) == 0 ? (void *) ghostel : NULL;
+ }
+ 
+-# ifdef HAVE_NATIVE_COMP
+ dynlib_handle_ptr
+ dynlib_open_for_eln (const char *path)
+ {
+-  return dlopen (path, RTLD_LAZY);
++  return NULL;
+ }
+-# endif
+ 
+ void *
+ dynlib_sym (dynlib_handle_ptr h, const char *sym)
+ {
+-  return dlsym (h, sym);
++  if (h != ghostel)
++    return NULL;
++  if (strcmp (sym, "emacs_module_init") == 0)
++    return (void *) emacs_module_init;
++  if (strcmp (sym, "plugin_is_GPL_compatible") == 0)
++    return &plugin_is_GPL_compatible;
++  return NULL;
+ }
+ 
+ void
+@@ -298,30 +309,19 @@
+ {
+   *path = NULL;
+   *sym = NULL;
+-#ifdef HAVE_DLADDR
+-  void *ptr = (void *) funcptr;
+-  Dl_info info;
+-  if (dladdr (ptr, &info) && info.dli_fname && info.dli_sname)
+-    {
+-      *path = info.dli_fname;
+-      *sym = info.dli_sname;
+-    }
+-#endif
+ }
+ 
+ const char *
+ dynlib_error (void)
+ {
+-  return dlerror ();
++  return "9front cannot load modules, and this one is not built in";
+ }
+ 
+-# ifdef HAVE_NATIVE_COMP
+ int
+ dynlib_close (dynlib_handle_ptr h)
+ {
+-  return dlclose (h) == 0;
++  return 0;
+ }
+-# endif
+ 
+ #else
+ 
+--- a/src/haikufns.c
++++ b/src/haikufns.c
+@@ -144,7 +144,9 @@
+     {
+       /* As long as tool_bar_resized is false, effectively try to change
+ 	 F's native height.  */
+-      if (NILP (fullscreen) || EQ (fullscreen, Qfullwidth))
++      /* On Plan 9 the size is rio's business once the frame is there.  */
++      if (!f->after_make_frame
++	  && (NILP (fullscreen) || EQ (fullscreen, Qfullwidth)))
+ 	adjust_frame_size (f, FRAME_TEXT_WIDTH (f), FRAME_TEXT_HEIGHT (f),
+ 			   1, false, Qtool_bar_lines);
+       else
+@@ -208,7 +210,9 @@
+ 
+       /* As long as tab_bar_resized is false, effectively try to change
+ 	 F's native height.  */
+-      if (NILP (fullscreen) || EQ (fullscreen, Qfullwidth))
++      /* On Plan 9 the size is rio's business once the frame is there.  */
++      if (!f->after_make_frame
++	  && (NILP (fullscreen) || EQ (fullscreen, Qfullwidth)))
+ 	adjust_frame_size (f, FRAME_TEXT_WIDTH (f), FRAME_TEXT_HEIGHT (f),
+ 			   1, false, Qtab_bar_lines);
+       else
+--- a/src/haikuterm.c
++++ b/src/haikuterm.c
+@@ -3261,6 +3261,11 @@
+       inev2.arg = Qnil;
+ 
+       button_or_motion_p = 0;
++
++      /* After `continue' there may be no message left to read.  */
++      haiku_read_size (&b_size, false);
++      if (b_size < 0)
++	break;
+       haiku_read (&type, buf, b_size);
+ 
+       switch (type)
+--- a/src/lread.c
++++ b/src/lread.c
+@@ -1919,7 +1919,12 @@
+ 			 == 0)
+ 		  {
+ 		    if (file_directory_p (encoded_fn))
+-		      last_errno = EISDIR;
++		      {
++			/* On Plan 9, /bin has folders of programs.  That
++			   there is one of this name does not matter.  */
++			if (XFIXNAT (predicate) != X_OK)
++			  last_errno = EISDIR;
++		      }
+ 		    else if (errno == ENOENT || errno == ENOTDIR)
+ 		      fd = 1;
+ 		    else

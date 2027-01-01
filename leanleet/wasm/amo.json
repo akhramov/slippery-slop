@@ -1,0 +1,5 @@
+{
+  "version": {
+    "approval_notes": "Build: install Bazel 9.4.0 (or Bazelisk), then run\n  bazel build //leanleet/wasm:extension\nResult: bazel-bin/leanleet/wasm/leanleet-wasm.xpi\nBuilt on x86_64 Linux. Needs network access and about 7 GB of free memory.\nlean.wasm is the Lean 4.37.1 compiler, built from its source on GitHub with the patch tools/lean/lean4-wasm.patch.\nThe add-on sends no data anywhere."
+  }
+}

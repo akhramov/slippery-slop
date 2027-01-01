@@ -1,0 +1,1 @@
+bool isBadVersion(int version);

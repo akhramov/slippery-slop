@@ -1,5 +1,12 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
+cc_library(
+    name = "headers",
+    hdrs = glob(["include/**/*.h"]),
+    includes = ["include"],
+    visibility = ["//visibility:public"],
+)
+
 # For Linux only.
 cc_library(
     name = "uv",

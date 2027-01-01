@@ -1,5 +1,4 @@
-load("@rules_python//python:defs.bzl", "py_binary", "py_library")
-load("@rules_rust//rust:defs.bzl", "rust_binary")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
 load(":plan9.bzl", "for_plan9")
 
 package(default_visibility = [
@@ -81,9 +80,9 @@ for_plan9(
 )
 
 # Opens it in a VM. This and the next need QEMU and KVM.
-py_binary(
+rust_binary(
     name = "run",
-    srcs = ["run.py"],
+    srcs = ["run.rs"],
     args = [
         "$(rootpath :image)",
         "$(rootpath :burrow)",
@@ -96,18 +95,31 @@ py_binary(
     deps = [":vm_lib"],
 )
 
-py_library(
+rust_library(
     name = "vm_lib",
-    srcs = ["vm.py"],
+    srcs = glob(
+        ["vm/*.rs"],
+        exclude = ["vm/main.rs"],
+    ),
+    crate_name = "vm",
+)
+
+# The parts of it that need no VM.
+rust_test(
+    name = "vm_test",
+    size = "small",
+    crate = ":vm_lib",
 )
 
 # Runs other things there.
-py_binary(
+rust_binary(
     name = "vm",
-    srcs = ["vm.py"],
+    srcs = ["vm/main.rs"],
     args = ["$(rootpath :image)"],
+    crate_name = "vm_main",
     data = [":image"],
     tags = ["manual"],
+    deps = [":vm_lib"],
 )
 
 filegroup(

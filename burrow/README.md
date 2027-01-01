@@ -92,7 +92,7 @@ Bazel fetches 9front, and builds Burrow if that has not been done:
     aspect run //burrow:run -- https://9front.org
 
 Ctrl+Alt+F leaves the full screen. `--no-full-screen` after the address makes it a window from the start, and
-`--size 1920x1200` has fewer pixels to draw.
+`--size 1920x1200` has fewer pixels to draw. What is typed before rio starts is ignored.
 
 `//burrow:vm` runs anything else there, and `--help` has the options. These are tests:
 
@@ -106,6 +106,9 @@ Ctrl+Alt+F leaves the full screen. `--no-full-screen` after the address makes it
         --run 'cd /n/files/burrow' 'mkdir /tmp/profile' \
         'HOME=/tmp MOZ_FORCE_DISABLE_E10S=1 ./burrow --headless --no-remote --profile /tmp/profile --screenshot /tmp/page.png file:///n/files/page.html' \
         --fetch /tmp/page.png
+
+`vm` is its source, a crate that `//emacs9` uses too, and `aspect test //burrow:vm_test` tries the parts that
+need no VM.
 
 This builds SpiderMonkey's shell and runs its `jit-test`s, or only those in the given folders. What failed is
 listed in `failed.txt`:

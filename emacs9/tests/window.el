@@ -6,7 +6,7 @@
 
 ;;; Commentary:
 
-;; vm_test.py presses the keys and the buttons, and reads this on the serial line.
+;; vm_test.rs presses the keys and the buttons, and reads this on the serial line.
 
 ;;; Code:
 

@@ -1,5 +1,4 @@
-load("@rules_python//python:defs.bzl", "py_binary", "py_test")
-load("@rules_rust//rust:defs.bzl", "rust_static_library", "rust_test")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_static_library", "rust_test")
 load("//burrow:plan9.bzl", "for_plan9")
 load(":emacs9.bzl", "emacs_build", "emacs_dump")
 
@@ -62,9 +61,9 @@ emacs_dump(
 )
 
 # Opens it in a VM.
-py_binary(
+rust_binary(
     name = "run",
-    srcs = ["run.py"],
+    srcs = ["run.rs"],
     args = [
         "$(rootpath //burrow:image)",
         "$(rootpath :emacs9)",
@@ -78,10 +77,10 @@ py_binary(
 )
 
 [
-    py_test(
+    rust_test(
         name = name + "_test",
         size = "medium",
-        srcs = ["tests/vm_test.py"],
+        srcs = ["tests/vm_test.rs"],
         args = [
             name,
             "$(rootpath //burrow:image)",
@@ -93,8 +92,8 @@ py_binary(
             ":emacs9",
             "//burrow:image",
         ],
-        main = "tests/vm_test.py",
         tags = ["manual"],
+        use_libtest_harness = False,
         deps = ["//burrow:vm_lib"],
     )
     for name, lisp in [

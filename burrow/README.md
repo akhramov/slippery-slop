@@ -48,6 +48,8 @@ Plan 9's.
 - Unix sockets, pipes, `epoll`, shared memory and the like are our own, in memory that a program shares with
   its children. TCP and UDP are `/net`'s, and names are looked up by `/net/dns`.
 - TCP cannot be closed in one direction only, and file locks always succeed.
+- Programs have signals of their own and timers only if they call `__p9_signals`, as [Emacs](../emacs9) does.
+  Then `vt`'s console is a terminal with `termios` and a size.
 - If a program crashes, it prints where. With `P9STACK` set it prints the callers too.
 
 ## Rust

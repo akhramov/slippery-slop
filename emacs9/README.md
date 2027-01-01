@@ -1,0 +1,77 @@
+# emacs9
+
+[GNU Emacs](https://www.gnu.org/software/emacs/) 31.1 for [9front](https://9front.org), in a window in rio or
+in `vt`. It is an unofficial port, which the GNU project and the Free Software Foundation have nothing to do
+with.
+
+![Emacs in rio](emacs9.png)
+
+**An AI wrote it.** Emacs takes no contributions made so, and nothing here is meant for it: please send none
+of it there, and do not report this port's faults to Emacs' developers.
+
+It is an experiment that has only been tried in QEMU.
+
+| Part | State |
+| --- | --- |
+| Files, Dired, programs, `M-x shell`, `compile`, `grep`, the network, byte compilation, manuals | Work |
+| The window | Works: fonts, colours, menus, tool bar, scroll bars, tooltips, dialogs, child frames |
+| In `vt -x`, with `-nw` | Works, with 8 colours |
+| Clipboard | It is rio's snarf |
+| Frames | All are in the one window of rio, each over the others: `C-x 5 o` goes to the next |
+| Missing | TLS, pictures but XBM, PBM and XPM, native compilation, tree-sitter, subprocesses on a pseudo-terminal, Haiku's dialogs for files and fonts, for which Emacs asks in the minibuffer, and shaping, so that Indic scripts and joined Arabic are not right |
+
+Alt is Meta in the window. 9front's compose key is Alt too, and still works when it is tapped rather than
+held. In `vt`, Meta is Esc.
+
+More fonts, as `.ttf` or `.otf`, go to `$home/lib/font/emacs`.
+
+## How it works
+
+Emacs is compiled for Linux with musl, whose system calls [Burrow's `libc`](../burrow/README.md#system-calls)
+makes Plan 9's.
+
+There was no need for window code of our own in C. Emacs' port to Haiku is C that calls a small C++ library
+for all that is Haiku's. Here that C is used as it is, and the library is written again in Rust, in
+[`support`](support), which draws in rio's window. To Lisp, `system-type` is `plan9`, but
+`window-system` is `haiku`.
+
+Emacs loads its Lisp once when it is built and writes `emacs.pdmp`, from which it then starts. Only the
+program itself can do that, so Bazel starts it in a 9front VM.
+
+| | |
+| --- | --- |
+| `9front.patch` | What is changed in Emacs |
+| `support` | What stands for Haiku's library, and for termcap: windows, menus, fonts, drawing, keys |
+| `include` | The little of Haiku's headers that Emacs' C wants |
+| `lisp/plan9.el` | Other defaults, loaded before the dump |
+| `build.sh`, `dump.sh`, `emacs9.bzl` | How it is built |
+
+## Building
+
+On Linux on x86-64, with a C compiler, make, QEMU and KVM:
+
+    aspect build //emacs9
+    aspect run //emacs9:run
+
+The first makes the folder `bazel-bin/emacs9/emacs9`, and the second opens it in a VM. Its files can be
+given: `-- --files notes.txt`. For a real 9front there is an archive:
+
+    aspect build //emacs9:release
+
+Unpack `bazel-bin/emacs9/emacs9-amd64.tgz` in `/sys/lib`, as Emacs has to be at `/sys/lib/emacs9`, and add
+its commands to `/bin`, best in `$home/lib/profile`:
+
+    cd /sys/lib && tar xzf emacs9-amd64.tgz
+    bind -a /sys/lib/emacs9/bin /bin
+
+Tests: the first needs no VM.
+
+    aspect test //emacs9:support_test
+    aspect test //emacs9:batch_test //emacs9:window_test //emacs9:terminal_test
+
+## Licence
+
+This folder is under the GNU General Public License, version 3 or later, as Emacs is: see
+[`COPYING`](COPYING). That holds for the program built from it as a whole. Nothing from here may be copied to
+the other folders, which are not under the GPL. They can be used from here: Burrow's `libc`, and its crate for
+rio, which is under the Mozilla Public License 2.0.

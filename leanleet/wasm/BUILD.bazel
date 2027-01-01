@@ -34,9 +34,7 @@ cc_binary(
     deps = ["//tools/lean:runtime"],
 )
 
-# What follows is manual, as it compiles all of Lean: half an hour of processor time, and linking takes
-# 7 GB of memory.
-
+# Only for browsers, as `//...` would otherwise translate all of Lean once more for this computer.
 lean_symbols(
     name = "table",
     srcs = [
@@ -47,7 +45,7 @@ lean_symbols(
         "/core_c/",
         "/lean_c/Std",
     ],
-    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:emscripten"],
 )
 
 lean_c(
@@ -86,7 +84,6 @@ cc_binary(
         "-sEXPORTED_FUNCTIONS=_malloc,_free,_start,_answer",
         "--no-entry",
     ],
-    tags = ["manual"],
     target_compatible_with = ["@platforms//os:emscripten"],
     deps = ["@lean4_source//:wasm"],
 )
@@ -98,13 +95,11 @@ wasm_cc_binary(
         "lean.js",
         "lean.wasm",
     ],
-    tags = ["manual"],
 )
 
 filegroup(
     name = "lean_js",
     srcs = ["lean.js"],
-    tags = ["manual"],
 )
 
 # What solutions can import, and all that that imports.
@@ -141,7 +136,6 @@ pkg_tar(
     compression_level = 9,
     extension = "tar.gz",
     package_file_name = "lean.tar.gz",
-    tags = ["manual"],
 )
 
 pkg_zip(
@@ -153,5 +147,4 @@ pkg_zip(
         "//leanleet:extension_page",
     ] + glob(["extension/*"]),
     out = "leanleet-wasm.xpi",
-    tags = ["manual"],
 )

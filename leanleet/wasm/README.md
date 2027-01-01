@@ -5,8 +5,8 @@ The extension with Lean itself in it, as WebAssembly, so that there is no helper
     bazel build //leanleet/wasm:extension
 
 That makes `bazel-bin/leanleet/wasm/leanleet-wasm.xpi`. To try it, load that as a temporary add-on in
-`about:debugging#/runtime/this-firefox`. It is not part of `//...`, as it compiles all of Lean, which takes
-more than half an hour of processor time, and 7 GB of memory to link.
+`about:debugging#/runtime/this-firefox`. The first build compiles all
+of Lean, which takes more than half an hour of processor time, and 7 GB of memory to link.
 
 ## What is too deep
 

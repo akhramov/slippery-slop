@@ -63,7 +63,6 @@ lean_core_c(
             "src/Std/Internal/ForIn/**/*.lean",
         ],
     ),
-    tags = ["manual"],
     visibility = ["//visibility:public"],
 )
 
@@ -112,7 +111,6 @@ cc_library(
         "LEAN_EXPORTING",
         "_FILE_OFFSET_BITS=64",
     ],
-    tags = ["manual"],
     target_compatible_with = ["@platforms//os:emscripten"],
     textual_hdrs = glob(["src/**/*.h"]),
     visibility = ["//visibility:public"],

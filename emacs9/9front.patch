@@ -74,6 +74,88 @@
      {
        Vinitial_window_system = Qhaiku;
        return;
+--- a/src/dynlib.c
++++ b/src/dynlib.c
+@@ -269,28 +269,39 @@
+ 
+ #elif defined HAVE_UNISTD_H
+ 
+-/* POSIX systems.  */
++/* Plan 9 loads no libraries.  The modules that are linked into Emacs are
++   found by their files' names.  */
+ 
+-#include <dlfcn.h>
++#include <string.h>
++
++extern int emacs_module_init (void *);
++extern int plugin_is_GPL_compatible;
++
++static char const ghostel[] = "ghostel-module.so";
+ 
+ dynlib_handle_ptr
+ dynlib_open (const char *path)
+ {
+-  return dlopen (path, RTLD_LAZY | RTLD_GLOBAL);
++  char const *slash = strrchr (path, '/');
++  return strcmp (slash ? slash + 1 : path, ghostel) == 0 ? (void *) ghostel : NULL;
+ }
+ 
+-# ifdef HAVE_NATIVE_COMP
+ dynlib_handle_ptr
+ dynlib_open_for_eln (const char *path)
+ {
+-  return dlopen (path, RTLD_LAZY);
++  return NULL;
+ }
+-# endif
+ 
+ void *
+ dynlib_sym (dynlib_handle_ptr h, const char *sym)
+ {
+-  return dlsym (h, sym);
++  if (h != ghostel)
++    return NULL;
++  if (strcmp (sym, "emacs_module_init") == 0)
++    return (void *) emacs_module_init;
++  if (strcmp (sym, "plugin_is_GPL_compatible") == 0)
++    return &plugin_is_GPL_compatible;
++  return NULL;
+ }
+ 
+ void
+@@ -298,30 +309,19 @@
+ {
+   *path = NULL;
+   *sym = NULL;
+-#ifdef HAVE_DLADDR
+-  void *ptr = (void *) funcptr;
+-  Dl_info info;
+-  if (dladdr (ptr, &info) && info.dli_fname && info.dli_sname)
+-    {
+-      *path = info.dli_fname;
+-      *sym = info.dli_sname;
+-    }
+-#endif
+ }
+ 
+ const char *
+ dynlib_error (void)
+ {
+-  return dlerror ();
++  return "9front cannot load modules, and this one is not built in";
+ }
+ 
+-# ifdef HAVE_NATIVE_COMP
+ int
+ dynlib_close (dynlib_handle_ptr h)
+ {
+-  return dlclose (h) == 0;
++  return 0;
+ }
+-# endif
+ 
+ #else
+ 
 --- a/src/haikufns.c
 +++ b/src/haikufns.c
 @@ -144,7 +144,9 @@

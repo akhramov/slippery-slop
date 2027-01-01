@@ -24,6 +24,7 @@ patch --quiet --no-backup-if-mismatch -p1 -d "$work/src" <"$PATCH"
 cp -rL "$SDK"/* "$work/sdk/"
 chmod -R u+w "$work/sdk"
 cp -L "$SUPPORT" "$work/sdk/lib/libtermcap.a"
+cp -L "$MODULE" "$work/sdk/lib/libghostel.a"
 mkdir "$work/sdk/include/emacs9"
 cp -rL "$(dirname "$HEADER")"/* "$work/sdk/include/emacs9/"
 export PATH="$work/sdk/bin:/usr/bin:/bin" LC_ALL=C
@@ -31,7 +32,7 @@ export PATH="$work/sdk/bin:/usr/bin:/bin" LC_ALL=C
 cd "$work/src"
 # A terminal and a window, and no libraries. configure cannot link with ours, which needs Emacs too.
 run ./configure --build=x86_64-pc-linux-gnu --host=x86_64-unknown-linux-musl --prefix="$TOP" \
-	CC=plan9-cc AR=llvm-ar RANLIB=llvm-ranlib PKG_CONFIG=false CFLAGS='-O2 -g0' --without-all --with-threads --without-x --with-toolkit-scroll-bars emacs_cv_tputs_lib=-ltermcap
+	CC=plan9-cc AR=llvm-ar RANLIB=llvm-ranlib PKG_CONFIG=false CFLAGS='-O2 -g0' --without-all --with-threads --with-modules --without-x --with-toolkit-scroll-bars emacs_cv_tputs_lib=-ltermcap
 # configure believes that this is Linux. What it found out is right, but Lisp should know better.
 sed -i -e 's/^\(#define EMACS_CONFIGURATION\) .*/\1 "x86_64-pc-plan9"/' \
 	-e 's/^\(#define SYSTEM_TYPE\) .*/\1 "plan9"/' src/config.h
@@ -48,7 +49,7 @@ host="cc -O1 -w -Drpl_free=free -Isrc -Ilib"
 run $host -o lib-src/make-docfile lib-src/make-docfile.c
 run $host -o lib-src/make-fingerprint lib-src/make-fingerprint.c lib/sha256.c lib/fingerprint.c lib/getopt.c lib/getopt1.c
 # configure was not to see these headers, or it would take this for Haiku. There is no C++ to link.
-run make -j"$JOBS" -C src HAVE_BE_APP=no CPPFLAGS="-isystem $work/sdk/include/emacs9" temacs ../etc/DOC
+run make -j"$JOBS" -C src HAVE_BE_APP=no LIBMODULES=-lghostel CPPFLAGS="-isystem $work/sdk/include/emacs9" temacs ../etc/DOC
 run make -j"$JOBS" -C lib-src etags ebrowse emacsclient hexl
 
 mkdir -p "$out/bin" "$out/fonts" "$out/site-lisp"
@@ -60,6 +61,10 @@ cd "$work/src"
 find lisp etc \( -name 'ChangeLog*' -o -name Makefile.in -o -name '*.svg' -o -name '*.png' \) -type f -exec rm -f {} +
 cp -R lisp etc info "$out/"
 cp COPYING "$out/"
+# Ghostel looks here for its module, by this name. The module itself is in Emacs: see src/dynlib.c.
+mkdir "$out/modules"
+echo 'It is in the program.' >"$out/modules/ghostel-module.so"
+cp -L "$root/$MODULE_VERSION" "$out/modules/ghostel-module.version"
 # As Emacs' own installation has it, so that folders in site-lisp are found.
 cat >"$out/site-lisp/subdirs.el" <<'END'
 (if (fboundp 'normal-top-level-add-subdirs-to-load-path)
@@ -72,5 +77,6 @@ program() {
 }
 program src/temacs "$out/temacs"
 for tool in etags ebrowse emacsclient hexl; do program "lib-src/$tool" "$out/bin/$tool"; done
+cp -L "$root/$CONSOLE" "$out/bin/emacs-console"
 chmod -R u+w,a+rX "$out"
-chmod +x "$out/bin/emacs"
+chmod +x "$out/bin/emacs" "$out/bin/emacs-console"

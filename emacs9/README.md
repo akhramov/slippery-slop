@@ -19,7 +19,8 @@ It is an experiment that has only been tried in QEMU.
 | Clipboard | It is rio's snarf |
 | Frames | All are in the one window of rio, each over the others: `C-x 5 o` goes to the next |
 | HTTPS, packages from ELPA and MELPA | Work, but **nobody checks the certificates**: see below |
-| Missing | Native modules, pictures but XBM, PBM and XPM, native compilation, tree-sitter, subprocesses on a pseudo-terminal, Haiku's dialogs for files and fonts, for which Emacs asks in the minibuffer, and shaping, so that Indic scripts and joined Arabic are not right |
+| [Ghostel](https://github.com/dakra/ghostel), a terminal with Ghostty's engine | Works: install it, and `M-x ghostel` |
+| Missing | Native modules but Ghostel's, pictures but XBM, PBM and XPM, native compilation, tree-sitter, subprocesses on a pseudo-terminal, Haiku's dialogs for files and fonts, for which Emacs asks in the minibuffer, and shaping, so that Indic scripts and joined Arabic are not right |
 
 Alt is Meta in the window. 9front's compose key is Alt too, and still works when it is tapped rather than
 held. In `vt`, Meta is Esc.
@@ -32,6 +33,11 @@ have.
 9front's git is another program than Linux's, in the folder `/bin/git`, so Magit and `vc-git` do not work.
 Packages that run shell commands often want a Unix shell, while the shell here is `rc`.
 `(setq shell-file-name "/bin/ape/sh")` may help them.
+
+9front cannot load native modules, so Ghostel's is built into Emacs. It is version 0.70.0. Should a later
+Ghostel say that the module is too old, emacs9 has to be built with a newer one. Programs in its terminal see
+`emacs-console` as their `/dev/cons`. While a line is typed, Backspace, `C-w` and `C-u` erase, `C-c C-c`
+interrupts and `C-d` ends the file. rc has no history, and does not complete names.
 
 More fonts, as `.ttf` or `.otf`, go to `$home/lib/font/emacs`.
 
@@ -54,6 +60,8 @@ program itself can do that, so Bazel starts it in a 9front VM.
 | `support` | What stands for Haiku's library, and for termcap: windows, menus, fonts, drawing, keys |
 | `include` | The little of Haiku's headers that Emacs' C wants |
 | `lisp/plan9.el` | Other defaults, loaded before the dump |
+| `console` | The terminal for programs in Ghostel, as 9front has no pseudo-terminals |
+| `ghostel` | Ghostel's native module, as a library: Zig compiles it |
 | `build.sh`, `dump.sh`, `emacs9.bzl` | How it is built |
 
 ## Building
@@ -74,9 +82,9 @@ its commands to `/bin`, best in `$home/lib/profile`:
     cd /sys/lib && tar xzf emacs9-amd64.tgz
     bind -a /sys/lib/emacs9/bin /bin
 
-Tests: the first needs no VM.
+Tests: the first two need no VM.
 
-    aspect test //emacs9:support_test
+    aspect test //emacs9:support_test //emacs9:console_test
     aspect test //emacs9:batch_test //emacs9:window_test //emacs9:terminal_test
 
 ## Licence

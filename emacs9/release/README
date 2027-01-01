@@ -26,5 +26,6 @@ Emacs, and what was changed in it, is under the GNU General Public License,
 version 3 or later: see COPYING. The source is in the folder emacs9 of
 https://github.com/akhramov/slippery-slop under the tag of the release. It
 has the address and the checksum of GNU's own, and builds all of this.
-The other licenses are in the folder licenses: those of musl, LLVM's library
-and Rust's, which are in the program, and those of the DejaVu and Noto fonts.
+The other licenses are in the folder licenses: those of musl, LLVM's library,
+Rust's, Ghostty's and what that uses, which are in the program, and those of
+the DejaVu and Noto fonts.

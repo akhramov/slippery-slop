@@ -27,12 +27,15 @@ def _emacs_build_impl(ctx):
         "SUPPORT=" + ctx.file.support.path,
         "HEADER=" + header.path,
         "LAUNCHER=" + ctx.file.launcher.path,
+        "CONSOLE=" + ctx.file.console.path,
+        "MODULE=" + ctx.file.module.path,
+        "MODULE_VERSION=" + ctx.file.module_version.path,
     ])
     args.add_joined(ctx.files.lisp, join_with = " ", format_joined = "LISP=%s")
     args.add_joined(ctx.files.fonts, join_with = " ", format_joined = "FONTS=%s")
     ctx.actions.run_shell(
         outputs = [out],
-        inputs = [ctx.file._script, ctx.file._source, ctx.file._patch, ctx.file.support, ctx.file.launcher, sdk] +
+        inputs = [ctx.file._script, ctx.file._source, ctx.file._patch, ctx.file.support, ctx.file.launcher, ctx.file.console, ctx.file.module, ctx.file.module_version, sdk] +
                  ctx.files._include + ctx.files.lisp + ctx.files.fonts,
         tools = [ctx.executable._elf2aout],
         arguments = [ctx.file._script.path, args],
@@ -49,9 +52,12 @@ emacs_build = rule(
     implementation = _emacs_build_impl,
     doc = "A folder with temacs, which is Emacs before it has loaded its Lisp, and all that it needs.",
     attrs = {
+        "console": attr.label(allow_single_file = True, mandatory = True, doc = "Gives a program a terminal."),
         "fonts": attr.label_list(allow_files = [".otf", ".ttf"]),
         "launcher": attr.label(allow_single_file = True, mandatory = True, doc = "Becomes the command emacs."),
         "lisp": attr.label_list(allow_files = [".el"], doc = "Put beside Emacs' own. site-load.el is loaded before the dump."),
+        "module": attr.label(allow_single_file = [".a"], mandatory = True, doc = "Ghostel's native module."),
+        "module_version": attr.label(allow_single_file = True, mandatory = True),
         "support": attr.label(allow_single_file = [".a"], mandatory = True, doc = "What Emacs takes for Haiku, and for termcap."),
         "_elf2aout": attr.label(default = "//burrow:elf2aout", cfg = "exec", executable = True),
         "_include": attr.label(default = ":include"),

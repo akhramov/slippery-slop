@@ -159,6 +159,65 @@ http_file(
     url = "https://ftp.gnu.org/gnu/emacs/emacs-31.1.tar.xz",
 )
 
+# Ghostty's terminal, for M-x ghostel in Emacs, and what builds it
+http_archive(
+    name = "zig",
+    build_file_content = """
+filegroup(
+    name = "files",
+    srcs = glob(["lib/**"]) + ["LICENSE", "zig"],
+    visibility = ["//visibility:public"],
+)
+
+exports_files(["zig"])
+""",
+    sha256 = "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a",
+    strip_prefix = "zig-x86_64-linux-0.17.1",
+    url = "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz",
+)
+
+http_file(
+    name = "ghostel_source",
+    downloaded_file_path = "ghostel.tar.gz",
+    sha256 = "bbbc99548c03d40c95067819ba36d97c716b0106bd0a42f9f964d51039fb35e5",
+    url = "https://github.com/dakra/ghostel/archive/3976800d6d0086f7b39f5312f4ec44220a0a91a1.tar.gz",
+)
+
+http_file(
+    name = "ghostty_source",
+    downloaded_file_path = "libghostty-vt.tar.gz",
+    sha256 = "1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e",
+    url = "https://release.files.ghostty.org/libghostty-vt/1.0.2/libghostty-vt-1.0.2.tar.gz",
+)
+
+http_file(
+    name = "zig_aro",
+    downloaded_file_path = "aro.tar.gz",
+    sha256 = "cbe70387fdec7ba9bdaea4c28f1ea4a09a771eec03fd8165bff1f9ae9f604daa",
+    url = "https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz",
+)
+
+http_file(
+    name = "zig_translate_c",
+    downloaded_file_path = "translate_c.tar.gz",
+    sha256 = "e344433bcce14759529e58ea600e67d7c39846b1775b122f88db7cb4dad58591",
+    url = "https://deps.files.ghostty.org/translate_c-02ff0c523fb92a38939b04d0145c4a9602a74d56.tar.gz",
+)
+
+http_file(
+    name = "zig_uucode",
+    downloaded_file_path = "uucode.tar.gz",
+    sha256 = "9e574f5b72c07f426eb31e2604860f22ba0fc5f9ccb44ef44e3212a5e9001828",
+    url = "https://deps.files.ghostty.org/uucode-1fb73433bba5d93366c57f23ff2e9d7939746500.tar.gz",
+)
+
+http_file(
+    name = "zig_wuffs",
+    downloaded_file_path = "wuffs.tar.gz",
+    sha256 = "17877d346f7988651d6c62e45b2e3b05c86809a6442c5e34612374b2a9719a1c",
+    url = "https://deps.files.ghostty.org/wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz",
+)
+
 http_archive(
     name = "ttf_parser",
     build_file_content = """

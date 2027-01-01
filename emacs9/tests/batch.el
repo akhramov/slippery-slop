@@ -88,6 +88,36 @@
                                              :filter (lambda (_ x) (setq out (concat out x))))))
               (wait-until (lambda () (not (process-live-p p))))
               (string-match "^42$" out))))
+(try "ghostel's module" (progn (module-load "/sys/lib/emacs9/modules/ghostel-module.so")
+                               (string= (ghostel--module-version)
+                                        (string-trim (with-temp-buffer
+                                                       (insert-file-contents "/sys/lib/emacs9/modules/ghostel-module.version")
+                                                       (buffer-string))))))
+;; As ghostel starts a program.
+(defun terminal (program)
+  (plan9-make-process #'make-process :name "t" :buffer (generate-new-buffer "t") :connection-type 'pty
+                      :command (list "/bin/sh" "-c" (concat "stty -echo 2>/dev/null; printf '\033[H'; exec " program))))
+(try "terminal"
+     (let ((p (terminal "rc -c echo\\ size\\ \\`\\{cat\\ /env/COLS\\}\\;read\\;exit\\ no")))
+       (with-current-buffer (process-buffer p)
+         (and (wait-until (lambda () (string-search "size 80\r\n" (buffer-string))))
+              (progn (process-send-string p "tyx\d\r") t)
+              (wait-until (lambda () (= (process-exit-status p) 1)))
+              (string-search "ty\r\n" (buffer-string))))))
+;; What ghostel quotes comes out as it was.
+(try "words for a terminal"
+     (let ((words '("rc" "-c" "a; b 'c' \"d\" \\\\ $x\ne" "" "å")))
+       (equal words (plan9-unquote (mapconcat #'shell-quote-argument words " ")))))
+(try "no such program"
+     (let ((p (terminal "nothing-of-this-name")))
+       ;; Emacs sees the end of the output before that of the program.
+       (wait-until (lambda () (= (process-exit-status p) 127)))))
+(try "nothing is left of a terminal"
+     (let ((p (terminal "sleep 4321"))
+           (sleeps (lambda () (string-search "sleep 4321" (shell-command-to-string "ps -a")))))
+       (and (wait-until sleeps)
+            (progn (delete-process p) t)
+            (wait-until (lambda () (not (funcall sleeps)))))))
 (try "compile Lisp" (progn (write-region "(defun foo (x) (* x 2))" nil "/tmp/f.el")
                            (byte-compile-file "/tmp/f.el")
                            (load "/tmp/f.elc")

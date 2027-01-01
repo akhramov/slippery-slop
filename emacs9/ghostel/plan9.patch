@@ -1,0 +1,71 @@
+--- a/build.zig
++++ b/build.zig
+@@ -32,7 +32,7 @@
+ 
+     // On-device Termux builds have no NDK, whose sysroot ghostty's vendored
+     // simdutf/highway C++ builds require; use ghostty's scalar path there.
+-    const ghostty_simd = if (android_libc) |libc| libc.source != .termux else true;
++    const ghostty_simd = false;
+     const ghostty_dep = b.dependency("ghostty", .{
+         .target = target,
+         .optimize = ghostty_optimize,
+@@ -41,6 +41,10 @@
+     });
+ 
+     const ghostty_vt = ghostty_dep.module("ghostty-vt");
++    // For Plan 9: the kernel delivers notes on the stack, and no register is left for thread-locals.
++    ghostty_vt.red_zone = false;
++    ghostty_vt.stack_check = false;
++    ghostty_vt.single_threaded = true;
+ 
+     const emacs_module_dir = resolveEmacsModuleDir(b);
+     const translate_emacs = b.addTranslateC(.{
+@@ -91,6 +95,10 @@
+         .target = target,
+         .optimize = optimize,
+         .link_libc = true,
++        .red_zone = false,
++        .stack_check = false,
++        .single_threaded = true,
++        .pic = false,
+         .strip = if (is_release) true else null,
+         .omit_frame_pointer = if (is_release) true else null,
+         .imports = &.{
+@@ -103,11 +111,14 @@
+ 
+     // stb image decoding, resampling, and PNG encoding for Kitty graphics.
+     mod.addIncludePath(b.path("vendor/stb"));
+-    mod.addCSourceFile(.{ .file = b.path("src/stb_image.c") });
++    mod.addCSourceFile(.{
++        .file = b.path("src/stb_image.c"),
++        .flags = &.{ "-DSTBI_NO_THREAD_LOCALS", "-mno-red-zone", "-fno-stack-protector" },
++    });
+ 
+     const lib = b.addLibrary(.{
+         .name = "ghostel-module",
+-        .linkage = .dynamic,
++        .linkage = .static,
+         .root_module = mod,
+     });
+     if (is_release) {
+@@ -117,7 +128,7 @@
+         lib.dead_strip_dylibs = true;
+ 
+         if (target_os == .linux) {
+-            lib.setVersionScript(b.path("symbols.map"));
++            lib.bundle_compiler_rt = false;
+         }
+     }
+     if (target_os == .windows) {
+--- a/build.zig.zon
++++ b/build.zig.zon
+@@ -6,8 +6,7 @@
+     .fingerprint = 0x5a44bdd1198a0f4b,
+     .dependencies = .{
+         .ghostty = .{
+-            .url = "https://release.files.ghostty.org/libghostty-vt/1.0.2/libghostty-vt-1.0.2.tar.gz",
+-            .hash = "ghostty-1.4.1-dev-5UdBC6tzVAFCKYXjQM8Fnu5pDcW8PHI126veUy4iuVhQ",
++            .path = "../libghostty-vt",
+         },
+     },
+ }

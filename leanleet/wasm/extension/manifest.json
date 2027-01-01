@@ -2,11 +2,12 @@
   "manifest_version": 3,
   "name": "leanleet",
   "version": "1.0",
-  "description": "Adds Lean4 to the languages on LeetCode.",
+  "description": "Adds Lean4 to the languages on LeetCode. Not affiliated with LeetCode.",
   "browser_specific_settings": {
     "gecko": {
       "id": "leanleet@slippery-slop",
       "strict_min_version": "140.0",
+      "update_url": "https://raw.githubusercontent.com/akhramov/slippery-slop/master/leanleet/wasm/updates.json",
       "data_collection_permissions": {
         "required": [
           "none"

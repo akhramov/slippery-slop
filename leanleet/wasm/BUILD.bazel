@@ -1,6 +1,7 @@
 load("@emsdk//emscripten_toolchain:wasm_rules.bzl", "wasm_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_lean4//lean:defs.bzl", "lean_library")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
 load("//leanleet/wasm:defs.bzl", "lean_symbols")
@@ -138,11 +139,20 @@ pkg_tar(
     package_file_name = "lean.tar.gz",
 )
 
+# Of what is in lean.js and lean.wasm.
+pkg_files(
+    name = "licenses",
+    srcs = ["@lean4_source//:LICENSE"] + glob(["licenses/*"]),
+    prefix = "licenses",
+    renames = {"@lean4_source//:LICENSE": "lean"},
+)
+
 pkg_zip(
     name = "extension",
     srcs = [
         ":lean_js",
         ":lean_tar",
+        ":licenses",
         ":modules_tar",
         "//leanleet:extension_page",
     ] + glob(["extension/*"]),

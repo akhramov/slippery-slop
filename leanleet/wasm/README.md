@@ -29,3 +29,13 @@ seconds. The next change then takes the two seconds more that loading Lean takes
 - `Leanleet/Inside.lean` does what the helper does, but in the same program.
 - There are only the public halves of `Init` and `Std.Data` to import, as the rest is twice as much again.
   For some solutions the C differs a little from the helper's because of that.
+
+## A new version
+
+Firefox looks for updates in `updates.json` on `master`. For a new version, raise `version` in
+`extension/manifest.json`, have the add-on signed at addons.mozilla.org ("On your own"), attach what comes back to
+a GitHub release, and add it to `updates`:
+
+    { "version": "1.1", "update_link": "https://github.com/akhramov/slippery-slop/releases/download/.../leanleet.xpi" }
+
+Mozilla also wants the source: `git archive --format=tar.gz -o leanleet-source.tar.gz HEAD`.

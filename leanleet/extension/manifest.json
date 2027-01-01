@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "leanleet",
   "version": "1.0",
-  "description": "Adds Lean4 to the languages on LeetCode.",
+  "description": "Adds Lean4 to the languages on LeetCode. Not affiliated with LeetCode.",
   "browser_specific_settings": {
     "gecko": {
       "id": "leanleet@slippery-slop",

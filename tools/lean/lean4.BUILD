@@ -1,6 +1,8 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@slop//tools/lean:core.bzl", "lean_core_c")
 
+exports_files(["LICENSE"])
+
 # Without mimalloc, and without functions that this compiler has but cannot translate for ARM.
 genrule(
     name = "headers",

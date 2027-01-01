@@ -36,7 +36,7 @@ llvm.target(
 )
 use_repo(llvm, "llvm_toolchains")
 
-register_toolchains("//firefox9:plan9_toolchain")
+register_toolchains("//burrow:plan9_toolchain")
 
 # The version is the one that Mozilla builds Firefox ESR 153 with.
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
@@ -47,12 +47,12 @@ rust.toolchain(
 use_repo(rust, "rust_toolchains")
 
 register_toolchains(
-    "//firefox9/rust:plan9_toolchain",
+    "//burrow/rust:plan9_toolchain",
     "@rust_toolchains//:all",
 )
 
 # The same again with the source of the standard library, which has to be built for Plan 9.
-rust_repository = use_repo_rule("//firefox9/rust:repository.bzl", "rust_repository")
+rust_repository = use_repo_rule("//burrow/rust:repository.bzl", "rust_repository")
 
 rust_repository(
     name = "rust_for_plan9",
@@ -117,7 +117,7 @@ http_file(
     url = "https://9front.org/iso/9front-11952.amd64.qcow2.gz",
 )
 
-firefox_tools = use_repo_rule("//firefox9/browser:repository.bzl", "firefox_tools")
+firefox_tools = use_repo_rule("//burrow/browser:repository.bzl", "firefox_tools")
 
 firefox_tools(
     name = "firefox_tools",

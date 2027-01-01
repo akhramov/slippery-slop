@@ -1,0 +1,80 @@
+# Builds Burrow, tries it in 9front, and for a tag like burrow-153.9.0-1 makes a release of it.
+name: release
+
+on:
+  push:
+    tags: ["burrow-*"]
+  pull_request:
+    paths: ["burrow/**", "MODULE.bazel", ".github/workflows/release.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: aspect-build/setup-aspect@ebca96eb49ef58c00d4226de8bd3a0813507dd87 # v2026.38.3
+        with:
+          aspect-api-token: ${{ secrets.ASPECT_API_TOKEN }}
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo fallocate -l 8G /burrow.swap
+          sudo chmod 600 /burrow.swap
+          sudo mkswap /burrow.swap
+          sudo swapon /burrow.swap
+          # Bazel's sandbox needs these, and the VM needs KVM.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo chmod 666 /dev/kvm
+          sudo apt-get update -q
+          sudo apt-get install -qy qemu-system-x86
+          nproc; free -h; df -h /
+      - run: aspect build //burrow:release
+      - name: Open a page in 9front
+        run: |
+          aspect run //burrow:vm -- --files bazel-bin/burrow/burrow-amd64.tgz --timeout 180 \
+            --run 'cd /tmp && tar xzf /n/files/burrow-amd64.tgz' 'mkdir /tmp/profile' \
+            'HOME=/tmp MOZ_FORCE_DISABLE_E10S=1 burrow/burrow --headless --no-remote --profile /tmp/profile --screenshot /tmp/page.png file:///tmp/burrow/README' \
+            --fetch /tmp/page.png
+          mkdir dist
+          cp bazel-bin/burrow/burrow-amd64.tgz* tmp/page.png dist/
+          find dist/page.png -size +5k | grep .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: burrow
+          path: dist
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: burrow
+          path: dist
+      - run: cd dist && sha256sum -c burrow-amd64.tgz.sha256
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/burrow-amd64.tgz
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "Burrow ${GITHUB_REF_NAME#burrow-}" \
+            --notes-file burrow/release/NOTES.md dist/burrow-amd64.tgz dist/burrow-amd64.tgz.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,25 @@
+Burrow is a web browser for 9front on amd64, in a window in rio.
+
+It is based on Mozilla's open source code, that of the Firefox web browser,
+ESR 153.9.0. Burrow is not officially associated with Mozilla or its products.
+Firefox is a trademark of the Mozilla Foundation in the US and other countries.
+
+	tar xzf burrow-amd64.tgz
+	burrow/burrow https://9front.org
+
+It is an experiment. It has only been tried in QEMU, with 4 GB of memory.
+Do not use it for anything sensitive: there is no sandbox, and all of its
+heap is executable. New releases do not come by themselves, so security
+fixes do not either.
+
+Times are in UTC unless TZ is set, as in TZ=Europe/Oslo.
+
+The source, with our changes to Mozilla's, is in the folder burrow of
+https://github.com/akhramov/slippery-slop under the tag of the release.
+It has the address and the checksum of Mozilla's own.
+
+Mozilla's code and our changes to it are under the Mozilla Public License
+2.0. The licenses of everything that is in Mozilla's are at about:license in
+the browser. The other ones are in the folder licenses: those of musl, LLVM's
+C++ library and Rust's standard library, which are in the program, and those
+of the DejaVu and Noto fonts.

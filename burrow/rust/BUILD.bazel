@@ -1,0 +1,22 @@
+load("//burrow:plan9.bzl", "plan9_binary")
+load("@rules_rust//rust:defs.bzl", "rust_static_library")
+load(":rust.bzl", "plan9_rust_toolchain")
+
+package(default_visibility = ["//visibility:private"])
+
+plan9_rust_toolchain(name = "plan9_toolchain")
+
+rust_static_library(
+    name = "probe",
+    srcs = ["src/lib.rs"],
+    target_compatible_with = ["//burrow:plan9"],
+)
+
+plan9_binary(
+    name = "rustprobe",
+    srcs = [],
+    deps = [
+        ":probe",
+        "//burrow/libc",
+    ],
+)

@@ -1,0 +1,12 @@
+--- a/toolkit/components/nimbus/ExperimentAPI.sys.mjs
++++ b/toolkit/components/nimbus/ExperimentAPI.sys.mjs
+@@ -505,7 +505,8 @@
+   }
+ 
+   get labsEnabled() {
+-    return Services.policies.isAllowed("FirefoxLabs");
++    // Mozilla's experiments are for Firefox.
++    return false;
+   }
+ 
+   get rolloutsEnabled() {

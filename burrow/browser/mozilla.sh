@@ -18,10 +18,30 @@ for file in $WIDGET; do
 done
 
 # The name and the pictures: see https://www.mozilla.org/foundation/trademarks/policy/.
-cp -r "$work/src/browser/branding/unofficial" "$work/src/browser/branding/burrow"
-for file in ${BRANDING-}; do
-	cp -L "$file" "$work/src/browser/branding/burrow/${file#*browser/branding/}"
-done
+if [ "$PROJECT" = browser ]; then
+	cp -r "$work/src/browser/branding/unofficial" "$work/src/browser/branding/burrow"
+	for file in $BRANDING; do
+		cp -L "$file" "$work/src/browser/branding/burrow/${file#*browser/branding/}"
+	done
+	cd "$work/src"
+	cat browser/branding/burrow/pref/burrow.js >>browser/app/profile/firefox.js
+	logos=browser/branding/burrow/content
+	# Firefox's logos, and the fox, which is called Kit.
+	for file in $(find browser/base/content browser/components browser/extensions/newtab/data browser/themes/shared devtools/client/themes toolkit/components toolkit/themes/shared \
+		-name '*fox*.svg' -o -name 'kit*.svg' -o -name '*-kit-*.svg' -o -name kit.png -o -path '*aboutlogins*/intro-illustration.svg' \
+		-o -name no-connection.svg -o -name security-error.svg -o -name fxa-logo.svg -o -name splash-logo.svg -o -name mr-rtamo-background-image.svg \
+		-o -name mr-settodefault.svg -o -name mr-gratitude.svg -o -name person-typing.svg -o -name device-migration.svg -o -name desktop-to-mobile-banner.svg \
+		-o -name history-empty.svg -o -name 'synced-tabs-e*.svg'); do
+		case $file in
+		*/firefox-view.svg | */fox-tail.svg | *wallpaper*) continue ;;
+		*/avatar-fox*.svg | */window-firefox.svg | */sidebar/firefox.svg | */browsers/firefox.svg | *-firefox-logo.svg) new=symbol.svg ;;
+		*.png) new=about-logo.png ;;
+		*) new=about-logo.svg ;;
+		esac
+		cp "$logos/$new" "$file"
+	done
+	cd "$root"
+fi
 
 # Rust finds its libraries from where it really is, so it has to be copied to be given more of them.
 sysroot=${CARGO%/bin/cargo}

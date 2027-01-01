@@ -61,7 +61,7 @@ program itself can do that, so Bazel starts it in a 9front VM.
 | `include` | The little of Haiku's headers that Emacs' C wants |
 | `lisp/plan9.el` | Other defaults, loaded before the dump |
 | `console` | The terminal for programs in Ghostel, as 9front has no pseudo-terminals |
-| `ghostel` | Ghostel's native module, as a library: Zig compiles it |
+| `ghostel` | How Bazel builds Ghostel's native module, with `rules_zig`, from sources that are fetched |
 | `build.sh`, `dump.sh`, `emacs9.bzl` | How it is built |
 
 ## Building

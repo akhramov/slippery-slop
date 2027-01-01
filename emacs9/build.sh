@@ -24,7 +24,8 @@ patch --quiet --no-backup-if-mismatch -p1 -d "$work/src" <"$PATCH"
 cp -rL "$SDK"/* "$work/sdk/"
 chmod -R u+w "$work/sdk"
 cp -L "$SUPPORT" "$work/sdk/lib/libtermcap.a"
-cp -L "$MODULE" "$work/sdk/lib/libghostel.a"
+module=
+for library in $MODULE; do module="$module $root/$library"; done
 mkdir "$work/sdk/include/emacs9"
 cp -rL "$(dirname "$HEADER")"/* "$work/sdk/include/emacs9/"
 export PATH="$work/sdk/bin:/usr/bin:/bin" LC_ALL=C
@@ -49,7 +50,7 @@ host="cc -O1 -w -Drpl_free=free -Isrc -Ilib"
 run $host -o lib-src/make-docfile lib-src/make-docfile.c
 run $host -o lib-src/make-fingerprint lib-src/make-fingerprint.c lib/sha256.c lib/fingerprint.c lib/getopt.c lib/getopt1.c
 # configure was not to see these headers, or it would take this for Haiku. There is no C++ to link.
-run make -j"$JOBS" -C src HAVE_BE_APP=no LIBMODULES=-lghostel CPPFLAGS="-isystem $work/sdk/include/emacs9" temacs ../etc/DOC
+run make -j"$JOBS" -C src HAVE_BE_APP=no LIBMODULES="$module" CPPFLAGS="-isystem $work/sdk/include/emacs9" temacs ../etc/DOC
 run make -j"$JOBS" -C lib-src etags ebrowse emacsclient hexl
 
 mkdir -p "$out/bin" "$out/fonts" "$out/site-lisp"

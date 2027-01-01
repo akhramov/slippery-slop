@@ -1,0 +1,24 @@
+--- a/src/config.zig
++++ b/src/config.zig
+@@ -1,4 +1,4 @@
+ const std = @import("std");
+-const storage = @import("storage.zig");
++pub const storage = @import("storage.zig");
+ const multi_slice = @import("multi_slice.zig");
+ pub const quirks = @import("quirks.zig");
+--- a/src/generate.zig
++++ b/src/generate.zig
+@@ -1,5 +1,5 @@
+ const std = @import("std");
+-const storage = @import("storage.zig");
+ const config = @import("config.zig");
++const storage = config.storage;
+ const build_config = @import("build_config");
+ const inlineAssert = config.quirks.inlineAssert;
+@@ -340,5 +340,5 @@
+         \\const config = @import("config.zig");
+         \\const types = config.types;
+-        \\const storage = @import("storage.zig");
++        \\const storage = config.storage;
+         \\const build_config = @import("build_config");
+         \\

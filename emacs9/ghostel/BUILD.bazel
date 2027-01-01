@@ -1,0 +1,66 @@
+# Part of emacs9, GNU Emacs for 9front.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Ghostel, a terminal for Emacs, whose native module is Zig around Ghostty's terminal. 9front loads no
+# libraries, so Emacs has it built in. The sources are other repositories, see MODULE.bazel; what is built
+# of them is in the files *.BUILD here.
+
+load("@rules_zig//zig:defs.bzl", "zig_configure")
+load("@rules_zig//zig:toolchain.bzl", "zig_target_toolchain")
+
+exports_files(glob([
+    "*.BUILD",
+    "*.patch",
+    "*.zig",
+]))
+
+# As clang, Zig takes Plan 9 for Linux with musl.
+zig_target_toolchain(
+    name = "plan9_target",
+    target = "x86_64-linux-musl",
+)
+
+toolchain(
+    name = "plan9_toolchain",
+    target_compatible_with = [
+        "//burrow:plan9",
+        "@platforms//cpu:x86_64",
+    ],
+    toolchain = ":plan9_target",
+    toolchain_type = "@rules_zig//zig/target:toolchain_type",
+)
+
+zig_configure(
+    name = "module",
+    actual = "@ghostel",
+    # uucode makes wrong tables when it is optimized.
+    host_mode = "debug",
+    mode = "release_fast",
+    tags = ["manual"],
+    target_compatible_with = ["//burrow:plan9"],
+    # No register is left for thread-locals.
+    threaded = "single",
+    visibility = ["//emacs9:__pkg__"],
+)
+
+# Of all that is in the module, besides ghostel itself, which is under Emacs' own license. stb is in the
+# public domain.
+LICENSES = {
+    "@libghostty_vt//:LICENSE": "Ghostty",
+    "@uucode//:LICENSE.md": "uucode",
+    "@uucode//:licenses/LICENSE_unicode": "Unicode, for uucode",
+    "@uucode//:licenses/LICENSE_Bjoern_Hoehrmann": "Bjoern Hoehrmann, for uucode",
+    "@wuffs//:LICENSE-MIT": "Wuffs",
+    "LICENSE.zig-std": "Zig",
+}
+
+genrule(
+    name = "licenses",
+    srcs = LICENSES.keys(),
+    outs = ["ghostel-licenses.txt"],
+    cmd = "{{ {} }} >$@".format(" ".join([
+        "printf '== %s\\n\\n' '{}'; cat $(execpath {}); echo;".format(name, file)
+        for file, name in LICENSES.items()
+    ])),
+    visibility = ["//emacs9:__pkg__"],
+)

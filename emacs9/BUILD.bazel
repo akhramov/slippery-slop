@@ -55,64 +55,18 @@ filegroup(
     srcs = glob(["include/**"]),
 )
 
-# Ghostel's native module. 9front loads no libraries, so Emacs has it built in.
-GHOSTEL_PACKAGES = {
-    "aro": "aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa",
-    "translate_c": "translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5",
-    "uucode": "uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv",
-    "wuffs": "N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI",
-}
-
-genrule(
-    name = "ghostel",
-    srcs = [
-        "ghostel/NativeProcess.zig",
-        "ghostel/RecursiveMutex.zig",
-        "ghostel/plan9.patch",
-        "@ghostel_source//file",
-        "@ghostty_source//file",
-    ] + ["@zig_{}//file".format(name) for name in GHOSTEL_PACKAGES],
-    outs = [
-        "libghostel.a",
-        "ghostel-module.version",
-        "ghostel-licenses.txt",
-    ],
-    cmd = " ".join([
-        "ZIG=$(execpath @zig//:zig)",
-        "SOURCE=$(execpath @ghostel_source//file)",
-        "GHOSTTY=$(execpath @ghostty_source//file)",
-        "PATCH=$(execpath ghostel/plan9.patch)",
-        "REPLACED='$(execpath ghostel/NativeProcess.zig) $(execpath ghostel/RecursiveMutex.zig)'",
-        "PACKAGES='{}'".format(" ".join([
-            "{}=$(execpath @zig_{}//file)".format(hash, name)
-            for name, hash in GHOSTEL_PACKAGES.items()
-        ])),
-        "OUT=$(execpath libghostel.a)",
-        "VERSION=$(execpath ghostel-module.version)",
-        "LICENSES=$(execpath ghostel-licenses.txt)",
-        "sh $(execpath ghostel/build.sh)",
-    ]),
-    message = "Building Ghostty's terminal with Zig",
-    tags = ["manual"],
-    tools = [
-        "ghostel/build.sh",
-        "@zig//:zig",
-        "@zig//:files",
-    ],
-)
-
 # Not built by //..., as it takes a minute and has to be dumped in a VM, which needs QEMU and KVM.
 emacs_build(
     name = "built",
+    console = ":console",
     fonts = [
         "@dejavu_fonts//:all_styles",
         "@noto_cjk//file",
     ],
-    console = ":console",
     launcher = "rc/emacs",
     lisp = glob(["lisp/*.el"]),
-    module = "libghostel.a",
-    module_version = "ghostel-module.version",
+    module = "//emacs9/ghostel:module",
+    module_version = "@ghostel//:version",
     support = ":support",
     tags = ["manual"],
     target_compatible_with = ["//burrow:plan9"],
@@ -180,7 +134,7 @@ genrule(
     srcs = [
         "release/README",
         ":emacs9",
-        "ghostel-licenses.txt",
+        "//emacs9/ghostel:licenses",
         "//burrow:licenses",
     ],
     outs = [
@@ -195,7 +149,7 @@ cp -rL $(location :emacs9) $$top/emacs9
 chmod -R u+w $$top/emacs9
 mkdir $$top/emacs9/licenses
 cp -L $(location release/README) $$top/emacs9/
-cp -L $(location ghostel-licenses.txt) $(locations //burrow:licenses) $$top/emacs9/licenses/
+cp -L $(location //emacs9/ghostel:licenses) $(locations //burrow:licenses) $$top/emacs9/licenses/
 tar -C $$top --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,a+rX -cf - emacs9 | gzip -n9 >$$archive
 cd $$(dirname $$archive)
 sha256sum emacs9-amd64.tgz >emacs9-amd64.tgz.sha256

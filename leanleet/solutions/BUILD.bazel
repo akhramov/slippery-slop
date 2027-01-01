@@ -1,0 +1,57 @@
+load("//leanleet:defs.bzl", "leetcode_solution", "leetcode_test")
+
+package(default_visibility = ["//visibility:public"])
+
+# Each problem's solution is C in `bazel-bin/leanleet/solutions/<name>.c`.
+SOLUTIONS = {
+    "group_anagrams": (
+        "GroupAnagrams.lean",
+        "char*** groupAnagrams(char** strs, int strsSize, int* returnSize, int** returnColumnSizes)",
+    ),
+    "level_order": (
+        "LevelOrder.lean",
+        "int** levelOrder(struct TreeNode* root, int* returnSize, int** returnColumnSizes)",
+    ),
+    "longest_substring": (
+        "LongestSubstring.lean",
+        "int lengthOfLongestSubstring(char* s)",
+    ),
+    "merge_k_lists": (
+        "MergeKLists.lean",
+        "struct ListNode* mergeKLists(struct ListNode** lists, int listsSize)",
+    ),
+    "my_pow": (
+        "MyPow.lean",
+        "double myPow(double x, int n)",
+    ),
+    "rotate_image": (
+        "RotateImage.lean",
+        "void rotate(int** matrix, int matrixSize, int* matrixColSize)",
+    ),
+    "two_sum": (
+        "TwoSum.lean",
+        "int* twoSum(int* nums, int numsSize, int target, int* returnSize)",
+    ),
+    "word_search": (
+        "WordSearch.lean",
+        "bool exist(char** board, int boardSize, int* boardColSize, char* word)",
+    ),
+}
+
+[
+    leetcode_solution(
+        name = name,
+        src = src,
+        signature = signature,
+    )
+    for name, (src, signature) in SOLUTIONS.items()
+]
+
+[
+    leetcode_test(
+        name = name + "_test",
+        src = "//leanleet/tests:{}.c".format(name),
+        solution = name,
+    )
+    for name in SOLUTIONS
+]

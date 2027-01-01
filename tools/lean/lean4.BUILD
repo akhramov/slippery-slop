@@ -45,6 +45,7 @@ lean_core_c(
         "src/Std/Data/**/*.lean",
         "src/Std/Internal/ForIn/**/*.lean",
     ]),
+    visibility = ["//visibility:public"],
 )
 
 # In one library, as its parts refer to each other in circles.

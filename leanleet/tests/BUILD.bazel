@@ -1,0 +1,63 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_lean4//lean:defs.bzl", "lean_library")
+load("//leanleet:defs.bzl", "leetcode_solution", "leetcode_test")
+load("//tools/lean:static.bzl", "lean_c")
+
+exports_files(
+    glob(["*.c"]),
+    visibility = ["//leanleet:__subpackages__"],
+)
+
+# The same work with Lean's own runtime and with leanleet's.
+lean_library(
+    name = "Numbers",
+    src = "Numbers.lean",
+    module = "Numbers",
+)
+
+lean_library(
+    name = "NumbersMain",
+    src = "NumbersMain.lean",
+    module = "NumbersMain",
+    deps = [":Numbers"],
+)
+
+lean_c(
+    name = "numbers_main_c",
+    module = ":NumbersMain",
+)
+
+cc_binary(
+    name = "numbers_of_lean",
+    srcs = [":numbers_main_c"],
+    copts = [
+        "-O2",
+        "-w",
+    ],
+    linkopts = [
+        "-static",
+        "-no-pie",
+    ],
+    deps = ["//tools/lean:runtime"],
+)
+
+leetcode_solution(
+    name = "numbers",
+    src = "Numbers.lean",
+    signature = "char* numbers(int seed, int count)",
+)
+
+[
+    leetcode_test(
+        name = name,
+        src = "numbers.c",
+        args = ["$(rootpath :numbers_of_lean)"],
+        data = [":numbers_of_lean"],
+        plain_malloc = plain_malloc,
+        solution = "numbers",
+    )
+    for name, plain_malloc in [
+        ("numbers_test", False),
+        ("numbers_malloc_test", True),
+    ]
+]

@@ -124,6 +124,13 @@
     on.status.style.color = color;
   }
 
+  function whyNot({ line, text }) {
+    const hint = text.startsWith("invalid 'import'") ? "imports go first. Is the stub still above it?"
+      : /^Unknown identifier `Std\./.test(text) ? `${text.split("\n")[0]}. Is its import missing?`
+      : text.split("\n")[0];
+    return `Line ${line}: ${hint}`;
+  }
+
   async function compile() {
     const me = on;
     const source = me.editor.getValue();
@@ -145,7 +152,8 @@
       me.ready = true;
       say(`Ready: ${Math.ceil(r.c.length / 1024)} KB of C`, "#2cbb5d");
     } else {
-      say(r.error ?? errors[0]?.text.split("\n")[0] ?? "There is no C.", "#ef4743");
+      me.why = r.error ?? (errors[0] ? whyNot(errors[0]) : "There is no C.");
+      say(me.why, "#ef4743");
     }
     // Run or Submit was pressed while this was not ready yet.
     const button = me.pressed;
@@ -190,6 +198,7 @@
       on.ready = false;
       on.compiling = true;
       on.pressed = null;
+      say("Compiling…");
       localStorage.setItem(key("source", slug), on.source);
       clearTimeout(timer);
       timer = setTimeout(compile, 600);
@@ -284,7 +293,7 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     if (on.compiling) on.pressed = button;
-    say(on.compiling ? "Compiling first…" : "Not sent, as there is no C yet. See the errors.", "#ffa116");
+    say(on.compiling ? "Compiling first…" : `Not sent. ${on.why}`, "#ffa116");
   }, true);
 
   // LeetCode's keys for Run and Submit would send what its editor has from before.
@@ -292,7 +301,7 @@
     if (!on || on.ready || !(event.ctrlKey || event.metaKey) || !["Enter", "'"].includes(event.key)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    say("Not sent, as there is no C yet.", "#ffa116");
+    say(on.compiling ? "Not sent: still compiling." : `Not sent. ${on.why}`, "#ffa116");
   }, true);
 
   // The page changes without being loaded again.

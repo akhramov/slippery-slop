@@ -24,7 +24,7 @@ lean.toolchain(
     version = "4.37.1",
 )
 
-# Only for Plan 9. The rest is built by the system's C compiler.
+# Only for Plan 9 and for the Kobo. The rest is built by the system's C compiler.
 llvm = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 llvm.exec(
     arch = "x86_64",
@@ -34,9 +34,16 @@ llvm.target(
     arch = "x86_64",
     os = "linux",
 )
+llvm.target(
+    arch = "armv7",
+    os = "linux",
+)
 use_repo(llvm, "llvm_toolchains")
 
-register_toolchains("//burrow:plan9_toolchain")
+register_toolchains(
+    "//burrow:plan9_toolchain",
+    "@llvm_toolchains//:linux_x86_64_to_linux_armv7",
+)
 
 # The version is the one that Mozilla builds Firefox ESR 153 with.
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
@@ -72,6 +79,24 @@ use_repo(python, "python_3_11")
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+# Lean's own library and runtime, for processors that Lean is not released for. The version is the
+# toolchain's.
+http_archive(
+    name = "lean4_source",
+    build_file = "//tools/lean:lean4.BUILD",
+    sha256 = "5f5bfdb0155cd36348c7f109ddd8a8600f585de61a1843c1032dcecfbeaeefed",
+    strip_prefix = "lean4-4.37.1",
+    url = "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.1.tar.gz",
+)
+
+http_archive(
+    name = "libuv_source",
+    build_file = "//tools/lean:libuv.BUILD",
+    sha256 = "279f3f67a24bb9921fe999ca6cd5e332fade8d515873ef9ba054b70e70a31d9e",
+    strip_prefix = "libuv-1.53.0",
+    url = "https://github.com/libuv/libuv/archive/refs/tags/v1.53.0.tar.gz",
+)
 
 http_file(
     name = "firefox_source",

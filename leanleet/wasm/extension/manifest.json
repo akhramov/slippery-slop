@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "leanleet",
+  "version": "1.0",
+  "description": "Adds Lean4 to the languages on LeetCode.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "leanleet@slippery-slop",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "permissions": [],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "world": "MAIN"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

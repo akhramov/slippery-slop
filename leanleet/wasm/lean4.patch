@@ -1,0 +1,158 @@
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -815,6 +815,9 @@
+             run_task(lock, t);
+             return;
+         }
++#ifndef LEAN_MULTI_THREAD
++        prio = std::min(prio, static_cast<unsigned>(LEAN_MAX_PRIO));
++#endif
+         if (prio > LEAN_MAX_PRIO) {
+             spawn_dedicated_worker(t);
+             return;
+@@ -823,6 +826,9 @@
+             m_max_prio = prio;
+         m_queues[prio].push_back(t);
+         m_queues_size++;
++#ifndef LEAN_MULTI_THREAD
++        return; // `run_one` takes it
++#endif
+         if (!m_idle_std_workers && m_std_workers.size() < m_max_std_workers)
+             spawn_worker();
+         else
+@@ -985,6 +991,13 @@
+         return nullptr;
+     }
+ 
++    /* Without threads, whoever waits does the work. */
++    void run_one(unique_lock<mutex> & lock) {
++        if (m_queues_size == 0)
++            lean_internal_panic("waiting for a task that nothing can finish");
++        run_task(lock, dequeue());
++    }
++
+ public:
+     task_manager(unsigned max_std_workers):
+         m_max_std_workers(max_std_workers) {
+@@ -1049,6 +1062,10 @@
+         unique_lock<mutex> lock(m_mutex);
+         if (t->m_value)
+             return;
++#ifndef LEAN_MULTI_THREAD
++        while (!t->m_value) run_one(lock);
++        return;
++#endif
+         // see `Task.get`
+         bool in_pool = g_current_task_object && g_current_task_object->m_imp.load(std::memory_order_relaxed)->m_prio <= LEAN_MAX_PRIO;
+         if (g_current_task_object && g_current_task_object->m_imp.load(std::memory_order_relaxed)->m_prio == LEAN_SYNC_PRIO) {
+@@ -1074,6 +1091,10 @@
+         while (true) {
+             if (object * t = wait_any_check(task_list))
+                 return t;
++#ifndef LEAN_MULTI_THREAD
++            run_one(lock);
++            continue;
++#endif
+             m_task_finished_cv.wait(lock);
+         }
+     }
+@@ -1122,7 +1143,7 @@
+ 
+ extern "C" LEAN_EXPORT void lean_init_task_manager_using(unsigned num_workers) {
+     lean_assert(g_task_manager == nullptr);
+-#if defined(LEAN_MULTI_THREAD)
++#if defined(LEAN_MULTI_THREAD) || defined(LEAN_EMSCRIPTEN)
+     if (num_workers > 0) {
+         g_task_manager = new task_manager(num_workers);
+     }
+@@ -1135,6 +1156,9 @@
+         return atoi(num_threads);
+     }
+ #endif
++#ifdef LEAN_EMSCRIPTEN
++    return 1;
++#endif
+     return hardware_concurrency();
+ }
+ 
+@@ -1156,7 +1180,7 @@
+ 
+ scoped_task_manager::scoped_task_manager(unsigned num_workers) {
+     lean_assert(g_task_manager == nullptr);
+-#if defined(LEAN_MULTI_THREAD)
++#if defined(LEAN_MULTI_THREAD) || defined(LEAN_EMSCRIPTEN)
+     if (num_workers > 0) {
+         g_task_manager = new task_manager(num_workers);
+     }
+--- a/src/runtime/io.cpp
++++ b/src/runtime/io.cpp
+@@ -59,7 +59,7 @@
+ #endif
+ 
+ #ifndef LEAN_WINDOWS
+-#ifndef __APPLE__
++#if !defined(__APPLE__) && !defined(LEAN_EMSCRIPTEN)
+ #include <sys/syscall.h>
+ #include <linux/fs.h> // RENAME_NOREPLACE
+ #endif
+@@ -1287,7 +1287,7 @@
+     bool ok = renameatx_np(AT_FDCWD, from_str, AT_FDCWD, to_str, RENAME_EXCL) == 0;
+ #else
+     // glibc 2.26 does not yet have `renameat2` (2.28+)
+-    bool ok = syscall(SYS_renameat2, AT_FDCWD, from_str, AT_FDCWD, to_str, RENAME_NOREPLACE) == 0;
++    bool ok = rename(from_str, to_str) == 0;
+ #endif
+     if (!ok) {
+         std::ostringstream s;
+--- a/src/runtime/compact.cpp
++++ b/src/runtime/compact.cpp
+@@ -101,6 +101,7 @@
+         libs.push_back({reinterpret_cast<size_t>(hdr), name});
+     }
+ #else
++#ifndef LEAN_EMSCRIPTEN
+     // Linux: use dl_iterate_phdr
+     dl_iterate_phdr([](struct dl_phdr_info * info, size_t, void * data) -> int {
+         std::vector<lib_info> * libs = static_cast<std::vector<lib_info> *>(data);
+@@ -109,6 +110,7 @@
+         return 0;
+     }, &libs);
+ #endif
++#endif
+     std::sort(libs.begin(), libs.end(), [](lib_info const & a, lib_info const & b) { return a.base_addr < b.base_addr; });
+     return libs;
+ }
+--- a/src/runtime/stackinfo.cpp
++++ b/src/runtime/stackinfo.cpp
+@@ -52,11 +52,7 @@
+ }
+ #elif defined(LEAN_EMSCRIPTEN)
+ size_t get_stack_size(bool main) {
+-    if (main) {
+-        return emscripten_stack_get_end() - emscripten_stack_get_base();
+-    } else {
+-        return lthread::get_thread_stack_size();
+-    }
++    return emscripten_stack_get_base() - emscripten_stack_get_end();
+ }
+ #else
+ size_t get_stack_size(bool main) {
+--- a/src/library/ir_interpreter.cpp
++++ b/src/library/ir_interpreter.cpp
+@@ -339,6 +339,7 @@
+   return print_value(const_cast<tout &>(ios), v, t);
+ }
+ 
++extern "C" void * leanleet_symbol(char const * sym);
+ void * lookup_symbol_in_cur_exe(char const * sym) {
+ #ifdef LEAN_WINDOWS
+     std::vector<HMODULE> hmods(128);
+@@ -359,7 +360,7 @@
+     }
+     return nullptr;
+ #else
+-    return dlsym(RTLD_DEFAULT, sym);
++    return leanleet_symbol(sym);
+ #endif
+ }
+ 

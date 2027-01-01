@@ -10,14 +10,17 @@ exports_files(["judge.h"])
 
 # Modules and what they import.
 MODULES = {
+    "Inside": [":Leanleet/Inside"],
     "Install": [],
-    "Leanleet/Bundle": [":Leanleet/Library"],
-    "Leanleet/Compile": [
+    "Leanleet/Answer": [
         ":Leanleet/Bundle",
         ":Leanleet/Glue",
     ],
+    "Leanleet/Bundle": [":Leanleet/Library"],
+    "Leanleet/Compile": [":Leanleet/Answer"],
     "Leanleet/Glue": [":Leanleet/Signature"],
     "Leanleet/Host": [":Leanleet/Compile"],
+    "Leanleet/Inside": [":Leanleet/Answer"],
     "Leanleet/Library": [":Leanleet/Scan"],
     "Leanleet/Scan": [],
     "Leanleet/Signature": [],

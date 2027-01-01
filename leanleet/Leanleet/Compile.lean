@@ -1,25 +1,10 @@
-import Lean.Data.Json
-import Leanleet.Bundle
-import Leanleet.Glue
+import Leanleet.Answer
 
 /-! Has Lean compile a solution, and makes LeetCode's C of it. -/
 
 namespace Leanleet
 
 open Lean (Json)
-
-structure Message where
-  severity : String
-  line : Nat
-  column : Nat
-  endLine : Nat
-  endColumn : Nat
-  text : String
-
-structure Result where
-  messages : List Message := []
-  /-- If there is no error. -/
-  c : Option String := none
 
 structure Config where
   /-- Lean itself, and not elan's stand-in for it. -/
@@ -60,29 +45,18 @@ private def message (s : Signature) (last : Nat) (line : String) : Option Messag
   let severity ← (j.getObjValAs? String "severity").toOption
   let (l, c) ← position j "pos"
   let (el, ec) := (position j "endPos").getD (l, c + 1)
-  if l ≤ last then
-    return { severity, line := l, column := c, endLine := el, endColumn := ec, text }
-  -- It is about what comes after the solution, which its author does not see.
-  let name := (s.leanNames[(l - last - 1) / 3]?).getD "function"
-  return { severity, line := last, column := 0, endLine := last, endColumn := 1000
-           text := s!"LeetCode asks for a `{name}` of another type, or there is none.\n{text}" }
+  return s.place last { severity, line := l, column := c, endLine := el, endColumn := ec, text }
 
 def compile (cfg : Config) (s : Signature) (source : String) : IO Result :=
   IO.FS.withTempDir fun dir => do
-    let source := if source.endsWith "\n" then source else source ++ "\n"
-    IO.FS.writeFile (dir / "Solution.lean") (source ++ s.adapter)
+    let (input, last) := s.input source
+    IO.FS.writeFile (dir / "Solution.lean") input
     let out ← IO.Process.output (← spawnArgs cfg dir)
-    let last := (source.splitOn "\n").length - 1
-    let messages := (out.stdout.splitOn "\n").filterMap (message s last)
-    let fail (text : String) : Result :=
-      { messages := messages ++ [{ severity := "error", line := 1, column := 0, endLine := 1, endColumn := 1000, text }] }
-    if messages.any (·.severity == "error") then return { messages }
-    if out.exitCode == 124 || out.exitCode == 137 then return fail s!"Lean took more than {maxTime} seconds."
+    let r : Result := { messages := (out.stdout.splitOn "\n").filterMap (message s last) }
+    if r.hasError then return r
+    if out.exitCode == 124 || out.exitCode == 137 then return r.fail s!"Lean took more than {maxTime} seconds."
     if out.exitCode != 0 then
-      return fail s!"Lean failed with exit code {out.exitCode}.\n{out.stdout}{out.stderr}"
-    let c ← IO.FS.readFile (dir / "solution.c")
-    match bundle cfg.library (c ++ s.wrapper).toUTF8 (s.functions.map (·.name)) s.header source with
-    | .ok c => return { messages, c := some c }
-    | .error e => return fail e
+      return r.fail s!"Lean failed with exit code {out.exitCode}.\n{out.stdout}{out.stderr}"
+    return r.finish cfg.library s source (← IO.FS.readFile (dir / "solution.c"))
 
 end Leanleet

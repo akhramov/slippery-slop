@@ -1,0 +1,18 @@
+import Leanleet.Inside
+
+open Leanleet
+
+/-- For trying it without a browser: LIBRARY MODULES, and then a request on each line. -/
+def main : List String → IO UInt32
+  | [library, modules] => do
+    let s ← Inside.new library modules
+    let stdin ← IO.getStdin
+    repeat
+      let line ← stdin.getLine
+      if line.trimAscii.isEmpty then break
+      let t ← IO.monoMsNow
+      let out ← answer s.compile (← IO.ofExcept (Lean.Json.parse line))
+      IO.eprintln s!"{(← IO.monoMsNow) - t} ms"
+      IO.println out.compress
+    return 0
+  | _ => return 2

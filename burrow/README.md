@@ -107,6 +107,11 @@ Ctrl+Alt+F leaves the full screen. `--no-full-screen` after the address makes it
         'HOME=/tmp MOZ_FORCE_DISABLE_E10S=1 ./burrow --headless --no-remote --profile /tmp/profile --screenshot /tmp/page.png file:///n/files/page.html' \
         --fetch /tmp/page.png
 
+This builds SpiderMonkey's shell and runs its `jit-test`s, or only those in the given folders. What failed is
+listed in `failed.txt`:
+
+    aspect run //burrow/js:jittests -- --out /tmp/jittests basic wasm/gc
+
 ## Releases
 
 A tag like `burrow-153.9.0-1`, Mozilla's version and our count, makes

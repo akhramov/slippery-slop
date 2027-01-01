@@ -44,6 +44,7 @@ mozilla_build(
     project = "js",
     tags = ["manual"],
     target_compatible_with = ["//burrow:plan9"],
+    visibility = ["//burrow/js:__pkg__"],
 )
 
 # This takes about an hour, 16 GB of memory and 15 GB of disk.

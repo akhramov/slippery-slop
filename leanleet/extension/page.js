@@ -124,8 +124,15 @@
     on.status.style.color = color;
   }
 
-  function whyNot({ line, text }) {
-    const hint = text.startsWith("invalid 'import'") ? "imports go first. Is the stub still above it?"
+  // Spaces that come along when text is copied, and that Lean does not take. One for one, so that the
+  // places of errors stay right.
+  const plain = (text) => text.replace(/[\u00a0\u2000-\u200b\u202f\u205f\u2060\u3000\ufeff]/g, " ");
+
+  function whyNot({ line, column, text }, source) {
+    const char = [...(source.split(/\r?\n/)[line - 1] ?? "")].slice(column).find((c) => c !== " ");
+    const hint = text === "expected token" && char
+      ? `Lean does not know “${char}” (U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}) here.`
+      : text.startsWith("invalid 'import'") ? "imports go first. Is the stub still above it?"
       : /^Unknown identifier `Std\./.test(text) ? `${text.split("\n")[0]}. Is its import missing?`
       : text.split("\n")[0];
     return `Line ${line}: ${hint}`;
@@ -137,7 +144,7 @@
     me.ready = false;
     me.compiling = true;
     say("Compiling…");
-    const r = await ask(me.signature, source);
+    const r = await ask(me.signature, plain(source));
     if (on !== me || source !== me.editor.getValue()) return;
     me.compiling = false;
     const severity = { error: 8, warning: 4, information: 2 };
@@ -152,7 +159,7 @@
       me.ready = true;
       say(`Ready: ${Math.ceil(r.c.length / 1024)} KB of C`, "#2cbb5d");
     } else {
-      me.why = r.error ?? (errors[0] ? whyNot(errors[0]) : "There is no C.");
+      me.why = r.error ?? (errors[0] ? whyNot(errors[0], plain(source)) : "There is no C.");
       say(me.why, "#ef4743");
     }
     // Run or Submit was pressed while this was not ready yet.

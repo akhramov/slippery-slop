@@ -17,7 +17,7 @@ mod plan9;
 
 use files::Files;
 use std::ffi::{c_char, CStr};
-use std::io::{stdin, stdout, Read, Write};
+use std::io::{stdin, stdout, ErrorKind, Read, Write};
 use std::process::exit;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -50,6 +50,7 @@ extern "C" fn main(count: i32, list: *const *const c_char) -> i32 {
         loop {
             match stdin().read(&mut some) {
                 Ok(n @ 1..) => typed.lock().unwrap().typed(&some[..n]),
+                Err(e) if e.kind() == ErrorKind::Interrupted => (),
                 // Emacs has gone, or wants this gone. The watcher sees to the program.
                 _ => exit(0),
             }

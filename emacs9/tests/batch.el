@@ -112,6 +112,14 @@
      (let ((p (terminal "nothing-of-this-name")))
        ;; Emacs sees the end of the output before that of the program.
        (wait-until (lambda () (= (process-exit-status p) 127)))))
+;; One that ends must not touch the next, which may get its place in the memory that they share.
+(try "many terminals"
+     (let ((wrong 0))
+       (dotimes (_ 100)
+         (let ((p (terminal "nothing-of-this-name")))
+           (wait-until (lambda () (not (process-live-p p))))
+           (unless (= (process-exit-status p) 127) (setq wrong (1+ wrong)))))
+       (= wrong 0)))
 (try "nothing is left of a terminal"
      (let ((p (terminal "sleep 4321"))
            (sleeps (lambda () (string-search "sleep 4321" (shell-command-to-string "ps -a")))))

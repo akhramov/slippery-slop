@@ -151,7 +151,11 @@ fn keep(path: &CStr, list: &[*const c_char], files: i32, say: i32, watched: i32)
             close(1);
             read(watched, &mut [0]);
             note(program, b"hangup");
-            _exit(0);
+            // The C library does not know of this process. It would take it for the keeper, whose place in the
+            // memory that Emacs shares may be another program's by now.
+            loop {
+                call(EXITS, 0, 0, 0);
+            }
         }
         close(watched);
         close(0);

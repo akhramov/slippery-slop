@@ -17,8 +17,8 @@ def twoSum (nums : Array Int) (target : Int) : Array Int := Id.run do
 
 ## In Firefox
 
-Open `leanleet-1.0.xpi` from [the release](https://github.com/akhramov/slippery-slop/releases/tag/leanleet-1.0)
-in Firefox 140 or later, on a computer. Nothing else is needed: Lean itself is in the add-on. How that works, and
+Open the `.xpi` of the newest [release](https://github.com/akhramov/slippery-slop/releases?q=leanleet) in Firefox
+140 or later, on a computer. Nothing else is needed: Lean itself is in the add-on. How that works, and
 how to build and release it, is in [`wasm`](wasm).
 
 Now Lean4 is among the languages. You get a stub with the right type, and errors in the editor. Run and

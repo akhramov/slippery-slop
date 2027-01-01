@@ -48,6 +48,8 @@ Plan 9's.
 - Unix sockets, pipes, `epoll`, shared memory and the like are our own, in memory that a program shares with
   its children. TCP and UDP are `/net`'s, and names are looked up by `/net/dns`.
 - TCP cannot be closed in one direction only, and file locks always succeed.
+- Programs have signals of their own and timers only if they call `__p9_signals`, as [Emacs](../emacs9) does.
+  Then `vt`'s console is a terminal with `termios` and a size.
 - If a program crashes, it prints where. With `P9STACK` set it prints the callers too.
 
 ## Rust
@@ -90,7 +92,7 @@ Bazel fetches 9front, and builds Burrow if that has not been done:
     aspect run //burrow:run -- https://9front.org
 
 Ctrl+Alt+F leaves the full screen. `--no-full-screen` after the address makes it a window from the start, and
-`--size 1920x1200` has fewer pixels to draw.
+`--size 1920x1200` has fewer pixels to draw. What is typed before rio starts is ignored.
 
 `//burrow:vm` runs anything else there, and `--help` has the options. These are tests:
 
@@ -104,6 +106,14 @@ Ctrl+Alt+F leaves the full screen. `--no-full-screen` after the address makes it
         --run 'cd /n/files/burrow' 'mkdir /tmp/profile' \
         'HOME=/tmp MOZ_FORCE_DISABLE_E10S=1 ./burrow --headless --no-remote --profile /tmp/profile --screenshot /tmp/page.png file:///n/files/page.html' \
         --fetch /tmp/page.png
+
+`vm` is its source, a crate that `//emacs9` uses too, and `aspect test //burrow:vm_test` tries the parts that
+need no VM.
+
+This builds SpiderMonkey's shell and runs its `jit-test`s, or only those in the given folders. What failed is
+listed in `failed.txt`:
+
+    aspect run //burrow/js:jittests -- --out /tmp/jittests basic wasm/gc
 
 ## Releases
 

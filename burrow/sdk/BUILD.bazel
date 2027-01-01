@@ -1,6 +1,9 @@
 load(":sdk.bzl", "sdk")
 
-package(default_visibility = ["//burrow:__subpackages__"])
+package(default_visibility = [
+    "//burrow:__subpackages__",
+    "//emacs9:__subpackages__",
+])
 
 sdk(
     name = "sdk",

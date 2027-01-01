@@ -69,8 +69,12 @@ pub fn poll(all: &mut [pollfd], until: Until) -> Result {
                 s.watch(o, Owner::Waiter(w), p.events as i32 | ALWAYS, p.fd);
             }
         }
-        late = s.rest(w, until.deadline()).is_err();
+        let rested = s.rest(w, until.deadline());
         s.delete_waiter(me(), w, false);
+        if rested == Err(Errno(EINTR)) && crate::signals::on() {
+            return rested.map(|_| 0);
+        }
+        late = rested.is_err();
     }
 }
 

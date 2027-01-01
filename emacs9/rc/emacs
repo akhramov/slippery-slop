@@ -1,0 +1,3 @@
+#!/bin/rc
+# Starts Emacs, in this window of rio or, with -nw, in vt(1).
+exec /sys/lib/emacs9/emacs $*

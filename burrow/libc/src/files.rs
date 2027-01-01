@@ -6,11 +6,18 @@ use crate::stat::*;
 use crate::p9::{self, *};
 use core::ffi::{c_int, CStr};
 use core::mem::zeroed;
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use crate::linux::*;
 
 /// The most descriptors that the kernel lets a program have
 pub const NUMBERS: usize = 5000;
 const OTRUNC: c_int = 16;
+/// What umask has taken away from new files. Plan 9 has no such thing, so a program starts with nothing.
+static KEPT: AtomicU32 = AtomicU32::new(0);
+
+fn permissions(mode: u32) -> u32 {
+    mode & 0o777 & !KEPT.load(Relaxed)
+}
 
 /// The current one.
 pub fn folder() -> Result<Path> {
@@ -27,11 +34,15 @@ pub fn open(path: &CStr, flags: c_int, mode: u32) -> Result {
     if flags & O_DIRECTORY != 0 && !is_folder(&status(File::Path(path))?) {
         return Err(Errno(ENOTDIR));
     }
-    let path = if path == c"/dev/urandom" { c"/dev/random" } else { path };
+    let path = match path.to_bytes() {
+        b"/dev/urandom" => c"/dev/random",
+        b"/dev/tty" => c"/dev/cons",
+        _ => path,
+    };
     let how = flags & O_ACCMODE | has(O_TRUNC, OTRUNC) | has(O_CLOEXEC, OCEXEC);
     let new = flags & O_CREAT != 0;
     let old = if new && flags & O_EXCL != 0 { Err(Failed) } else { p9::open(path, how) };
-    let fd = old.or_else(|e| if new { p9::create(path, how | has(O_EXCL, OEXCL), mode & 0o777) } else { Err(e) });
+    let fd = old.or_else(|e| if new { p9::create(path, how | has(O_EXCL, OEXCL), permissions(mode)) } else { Err(e) });
     let fd = fd.map_err(or(ENOENT))?;
     if flags & O_APPEND != 0 {
         let _ = p9::seek(fd, 0, SEEK_END);
@@ -52,7 +63,7 @@ pub fn new_folder(path: &CStr, mode: u32) -> Result {
     if status(File::Path(path)).is_ok() {
         return Err(Errno(EEXIST));
     }
-    let fd = p9::create(path, O_RDONLY, DMDIR | mode & 0o777).map_err(or(EACCES))?;
+    let fd = p9::create(path, O_RDONLY, DMDIR | permissions(mode)).map_err(or(EACCES))?;
     let _ = p9::close(fd);
     Ok(0)
 }
@@ -65,6 +76,14 @@ pub fn link(path: &CStr) -> Result<Path> {
         Some(b"" | b"/fd") => Err(Errno(EINVAL)),
         Some(name) if name.starts_with(b"/fd/") => fd2path(decimal(&name[4..]) as c_int).map_err(|_| Errno(ENOENT)),
         _ => status(File::Path(path)).and(Err(Errno(EINVAL))),
+    }
+}
+
+/// What a path names, which is an open file by its number if Linux would take it from /proc.
+fn named(path: &CStr) -> File<'_> {
+    match path.to_bytes().strip_prefix(b"/proc/self/fd/") {
+        Some(number) => File::Open(decimal(number) as c_int),
+        None => File::Path(path),
     }
 }
 
@@ -276,13 +295,13 @@ pub unsafe fn system_call(n: usize, a: usize, b: usize, c: usize, d: usize) -> O
         SYS_truncate => truncate(File::Path(string(a)), b as i64),
         SYS_ftruncate => truncate(File::Open(fd), b as i64),
         SYS_fallocate => allocate(fd, b, (c + d) as i64),
-        SYS_chmod | SYS_fchmod | SYS_fchmodat => {
+        SYS_chmod | SYS_fchmod | SYS_fchmodat | SYS_fchmodat2 => {
             let change = |file: File, mode: usize| {
                 let folder = if is_folder(&status(file)?) { DMDIR } else { 0 };
                 Change::nothing().mode(mode as u32 & 0o777 | folder).apply(file)
             };
             match n {
-                SYS_chmod => change(File::Path(string(a)), b),
+                SYS_chmod => change(named(string(a)), b),
                 SYS_fchmod => change(File::Open(fd), b),
                 _ => inside(fd, string(b)).and_then(|p| change(File::Path(p.as_c()), c)),
             }
@@ -294,8 +313,9 @@ pub unsafe fn system_call(n: usize, a: usize, b: usize, c: usize, d: usize) -> O
         }),
         SYS_flock => there(fd), // nobody else knows of locks
         SYS_chown | SYS_lchown | SYS_fchown | SYS_fchownat | SYS_sync | SYS_fadvise64 | SYS_mlock | SYS_munlock
-        | SYS_sigaltstack | SYS_sched_setaffinity | SYS_sched_setscheduler | SYS_setpriority | SYS_umask
+        | SYS_sigaltstack | SYS_sched_setaffinity | SYS_sched_setscheduler | SYS_setpriority
         | SYS_setrlimit | SYS_setpgid => Ok(0),
+        SYS_umask => Ok(KEPT.swap(a as u32 & 0o777, Relaxed) as usize),
         SYS_statfs => put(b, filesystem(File::Path(string(a)))),
         SYS_fstatfs => put(b, filesystem(File::Open(fd))),
         SYS_getrusage => put(b, usage(fd)),

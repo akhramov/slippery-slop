@@ -1,1 +1,45 @@
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+load("//burrow:plan9.bzl", "for_plan9")
+
 exports_files(["mozconfig"])
+
+# SpiderMonkey's shell. Not built by //..., as it takes minutes.
+for_plan9(
+    name = "js",
+    src = "//burrow/browser:js",
+    out = "js",
+    tags = ["manual"],
+)
+
+# Runs SpiderMonkey's own tests with it in VMs, which need QEMU and KVM.
+rust_binary(
+    name = "jittests",
+    srcs = [
+        "harness.rs",
+        "jittests.rs",
+    ],
+    crate_root = "jittests.rs",
+    data = [
+        ":js",
+        "//burrow:image",
+        "//burrow:vm",
+        "@firefox_source//file",
+    ],
+    env = {
+        "JITTESTS_IMAGE": "$(rootpath //burrow:image)",
+        "JITTESTS_JS": "$(rootpath :js)",
+        "JITTESTS_SOURCE": "$(rootpath @firefox_source//file)",
+        "JITTESTS_VM": "$(rootpath //burrow:vm)",
+    },
+    tags = ["manual"],
+)
+
+# From the sources, since the program itself needs all of the above.
+rust_test(
+    name = "jittests_unit_test",
+    srcs = [
+        "harness.rs",
+        "jittests.rs",
+    ],
+    crate_root = "jittests.rs",
+)

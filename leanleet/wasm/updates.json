@@ -1,7 +1,13 @@
 {
   "addons": {
     "leanleet@slippery-slop": {
-      "updates": []
+      "updates": [
+        {
+          "version": "1.1",
+          "update_link": "https://github.com/akhramov/slippery-slop/releases/download/leanleet-1.1/leanleet-1.1.xpi",
+          "update_hash": "sha256:1b60ede83572c0dc32b895371c19be7380ad6418c578d601f2cf250d33e22d67"
+        }
+      ]
     }
   }
 }

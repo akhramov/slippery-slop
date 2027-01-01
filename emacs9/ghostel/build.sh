@@ -29,6 +29,8 @@ cp "$work/out/ghostel-module.so" "$root/$OUT"
 # Of all that is in the library, besides ghostel itself, which is under Emacs' own license. stb is in the
 # public domain.
 for of in "Ghostty:$work/libghostty-vt/LICENSE" "uucode:$(ls -d zig-pkg/uucode-*)/LICENSE.md" \
+	"Unicode, for uucode:$(ls -d zig-pkg/uucode-*)/licenses/LICENSE_unicode" \
+	"Bjoern Hoehrmann, for uucode:$(ls -d zig-pkg/uucode-*)/licenses/LICENSE_Bjoern_Hoehrmann" \
 	"Wuffs:$(ls -d zig-pkg/N-V-*)/LICENSE-MIT" "Zig:$(dirname "$zig")/LICENSE"; do
 	printf '%s\n\n' "== ${of%%:*}"
 	cat "${of#*:}"

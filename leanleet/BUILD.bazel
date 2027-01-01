@@ -1,7 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_lean4//lean:defs.bzl", "lean_library")
-load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
-load("//leanleet:defs.bzl", "lean_program", "leanleet_library", "preprocessed_runtime")
+load("//leanleet:defs.bzl", "leanleet_library", "preprocessed_runtime")
 load("//tools/lean:static.bzl", "lean_c")
 
 package(default_visibility = ["//visibility:private"])
@@ -10,8 +9,6 @@ exports_files(["judge.h"])
 
 # Modules and what they import.
 MODULES = {
-    "Inside": [":Leanleet/Inside"],
-    "Install": [],
     "Leanleet/Answer": [
         ":Leanleet/Bundle",
         ":Leanleet/Glue",
@@ -19,12 +16,11 @@ MODULES = {
     "Leanleet/Bundle": [":Leanleet/Library"],
     "Leanleet/Compile": [":Leanleet/Answer"],
     "Leanleet/Glue": [":Leanleet/Signature"],
-    "Leanleet/Host": [":Leanleet/Compile"],
     "Leanleet/Inside": [":Leanleet/Answer"],
     "Leanleet/Library": [":Leanleet/Scan"],
     "Leanleet/Scan": [],
     "Leanleet/Signature": [],
-    "Main": [":Leanleet/Host"],
+    "Main": [":Leanleet/Compile"],
 }
 
 [
@@ -38,21 +34,6 @@ MODULES = {
     for name, deps in MODULES.items()
 ]
 
-COPTS = [
-    "-O2",
-    "-w",
-    "-fno-stack-protector",
-    "-ffunction-sections",
-    "-fdata-sections",
-]
-
-LINKOPTS = [
-    "-static",
-    "-no-pie",
-    "-s",
-    "-Wl,--gc-sections",
-]
-
 lean_c(
     name = "main_c",
     module = ":Main",
@@ -61,8 +42,19 @@ lean_c(
 cc_binary(
     name = "leanleet",
     srcs = [":main_c"],
-    copts = COPTS,
-    linkopts = LINKOPTS,
+    copts = [
+        "-O2",
+        "-w",
+        "-fno-stack-protector",
+        "-ffunction-sections",
+        "-fdata-sections",
+    ],
+    linkopts = [
+        "-static",
+        "-no-pie",
+        "-s",
+        "-Wl,--gc-sections",
+    ],
     visibility = ["//visibility:public"],
     deps = ["//tools/lean:runtime"],
 )
@@ -79,49 +71,4 @@ leanleet_library(
         "@lean4_source//:core_c",
     ],
     visibility = ["//visibility:public"],
-)
-
-# What the extension adds to LeetCode's page, wherever Lean runs.
-filegroup(
-    name = "extension_page",
-    srcs = [
-        "extension/bridge.js",
-        "extension/page.js",
-    ],
-    visibility = ["//leanleet/wasm:__pkg__"],
-)
-
-# The extension, which Firefox takes as a zip file.
-pkg_zip(
-    name = "extension",
-    srcs = glob(["extension/*"]),
-    out = "leanleet.xpi",
-)
-
-# Installs what the extension talks to, for this user.
-lean_c(
-    name = "install_c",
-    module = ":Install",
-)
-
-lean_program(name = "lean")
-
-cc_binary(
-    name = "install",
-    srcs = [":install_c"],
-    args = [
-        "$(rootpath :leanleet)",
-        "$(rootpath :library)",
-        "$(rootpath :lean)",
-        "$(rootpath :extension)",
-    ],
-    copts = COPTS,
-    data = [
-        ":extension",
-        ":lean",
-        ":leanleet",
-        ":library",
-    ],
-    linkopts = LINKOPTS,
-    deps = ["//tools/lean:runtime"],
 )

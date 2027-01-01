@@ -2,7 +2,7 @@ import Lean.Data.Json
 import Leanleet.Bundle
 import Leanleet.Glue
 
-/-! What the Firefox extension asks for, and how it gets its answer, wherever Lean runs. -/
+/-! What the Firefox add-on asks for, and how it gets its answer. -/
 
 namespace Leanleet
 

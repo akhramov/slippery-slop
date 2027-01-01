@@ -154,7 +154,6 @@ pkg_zip(
         ":lean_tar",
         ":licenses",
         ":modules_tar",
-        "//leanleet:extension_page",
     ] + glob(["extension/*"]),
     out = "leanleet-wasm.xpi",
 )

@@ -17,16 +17,9 @@ def twoSum (nums : Array Int) (target : Int) : Array Int := Id.run do
 
 ## In Firefox
 
-This needs Linux on x86-64 and [bubblewrap](https://github.com/containers/bubblewrap) (`bwrap`).
-
-```
-bazel run //leanleet:install
-```
-
-Then load `~/.local/share/leanleet/leanleet.xpi` in `about:debugging#/runtime/this-firefox`, with "Load
-Temporary Add-on...". Firefox forgets it when it closes. To keep it, sign it with an account of your own at
-[addons.mozilla.org](https://addons.mozilla.org/developers/) ("On your own"), or use Firefox Developer
-Edition with `xpinstall.signatures.required` off.
+Open `leanleet-1.0.xpi` from [the release](https://github.com/akhramov/slippery-slop/releases/tag/leanleet-1.0)
+in Firefox 140 or later, on a computer. Nothing else is needed: Lean itself is in the add-on. How that works, and
+how to build and release it, is in [`wasm`](wasm).
 
 Now Lean4 is among the languages. You get a stub with the right type, and errors in the editor. Run and
 Submit send the C, and only when you press them. `\to`, `\<` and others make symbols. What you write stays
@@ -98,7 +91,7 @@ library, and from [`runtime.c`](runtime.c). That is a small replacement for Lean
 too large. [`Signature`](Leanleet/Signature.lean) reads what LeetCode asks for, and
 [`Glue`](Leanleet/Glue.lean) writes the stub and the functions that LeetCode calls.
 
-The extension talks to the same program, which runs on your computer. Lean runs code while it compiles, and
-the code comes from a web page, so it runs in a sandbox without your files and without a network.
+In the add-on, Lean is WebAssembly. It runs code while it compiles, and the code comes from a web page, but there
+it has none of your files and no network.
 
 Solutions contain code from Lean, which is under the Apache License 2.0.

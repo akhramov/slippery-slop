@@ -1,12 +1,12 @@
 # Lean inside the add-on
 
-The extension with Lean itself in it, as WebAssembly, so that there is no helper program to install.
+The Firefox add-on, with Lean itself in it as WebAssembly.
 
     bazel build //leanleet/wasm:extension
 
 That makes `bazel-bin/leanleet/wasm/leanleet-wasm.xpi`. To try it, load that as a temporary add-on in
-`about:debugging#/runtime/this-firefox`. The first build compiles all
-of Lean, which takes more than half an hour of processor time, and 7 GB of memory to link.
+`about:debugging#/runtime/this-firefox`. The first build
+compiles all of Lean, which takes more than half an hour of processor time, and 7 GB of memory to link.
 
 ## What is too deep
 
@@ -26,9 +26,10 @@ seconds. The next change then takes the two seconds more that loading Lean takes
   are no threads. Numbers in Lean's released `.olean` files, which are as GMP has them, are changed to Lean's
   own when they are loaded. There is no GMP.
 - `Symbols.lean` makes the table that Lean's interpreter finds compiled functions with.
-- `Leanleet/Inside.lean` does what the helper does, but in the same program.
+- `Leanleet/Inside.lean` calls Lean in the same program, as a browser cannot start another one. `bazel build
+  //leanleet/solutions:...` does start Lean, with `Leanleet/Compile.lean`.
 - There are only the public halves of `Init` and `Std.Data` to import, as the rest is twice as much again.
-  For some solutions the C differs a little from the helper's because of that.
+  For some solutions the C differs a little from Bazel's because of that.
 
 ## A new version
 

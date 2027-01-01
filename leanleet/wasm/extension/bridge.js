@@ -1,5 +1,5 @@
 // Between page.js, which has to run as part of the page to use its editor, and background.js. The page
-// itself can send requests too. So leanleet keeps Lean from all files and from the network.
+// itself can send requests too. Lean has no files there but its own, and no network.
 
 window.addEventListener("message", async (event) => {
   if (event.source !== window || event.data?.leanleet !== "request") return;

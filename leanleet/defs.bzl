@@ -80,16 +80,6 @@ def _leanleet_library_impl(ctx):
     )
     return [DefaultInfo(files = depset([out]))]
 
-def _lean_program_impl(ctx):
-    lean = ctx.toolchains[TOOLCHAIN_TYPE].lean
-    return [DefaultInfo(files = depset([lean.lean]), runfiles = ctx.runfiles(transitive_files = lean.files))]
-
-lean_program = rule(
-    doc = "The toolchain's `lean`.",
-    implementation = _lean_program_impl,
-    toolchains = [TOOLCHAIN_TYPE],
-)
-
 _LEANLEET = attr.label(default = "//leanleet", executable = True, cfg = "exec")
 
 leanleet_library = rule(

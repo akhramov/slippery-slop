@@ -12,6 +12,7 @@ use crate::net::Net;
 use crate::p9::*;
 use crate::program::Program;
 use crate::shared::*;
+use crate::signals;
 use core::cell::Cell;
 use core::ffi::c_int;
 use core::sync::atomic::AtomicI32;
@@ -268,7 +269,9 @@ impl Inside {
             },
             _ => None,
         };
-        let e = match self.outside(|| semacquire(&w.sem, left)) {
+        let before = signals::count();
+        let sleep = || if signals::count() == before { semacquire(&w.sem, left) } else { Acquired::Interrupted };
+        let e = match self.outside(sleep) {
             Acquired::Yes => return Ok(()),
             Acquired::Timeout => Errno(ETIMEDOUT),
             Acquired::Interrupted => Errno(EINTR),

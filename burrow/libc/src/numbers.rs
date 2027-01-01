@@ -6,6 +6,7 @@ use crate::objects::*;
 use crate::p9::{self, *};
 use crate::bytes::Socket;
 use crate::program::{self, Program};
+use crate::signals;
 use crate::shared::*;
 use crate::stat::device;
 use core::cell::Cell;
@@ -425,6 +426,8 @@ pub fn pump(j: Ptr<Job>, wanted: impl Fn(&[u8]) -> bool) -> bool {
         j.reading.set(false);
         let n = match n {
             Ok(n @ 1..) => n,
+            // Interrupts are for the program.
+            Err(Failed) if signals::on() && failure(EIO) == Errno(EINTR) => continue,
             n => return n.is_err(),
         };
         let Some(inner) = j.inner.get() else { break };

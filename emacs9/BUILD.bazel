@@ -1,0 +1,13 @@
+load("@rules_rust//rust:defs.bzl", "rust_static_library", "rust_test")
+
+rust_static_library(
+    name = "support",
+    srcs = glob(["support/*.rs"]),
+    crate_root = "support/lib.rs",
+    target_compatible_with = ["//burrow:plan9"],
+    deps = [
+        "//burrow/browser:rio",
+        "@ab_glyph_rasterizer",
+        "@ttf_parser",
+    ],
+)

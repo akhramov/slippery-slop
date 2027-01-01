@@ -6,6 +6,7 @@ load(":mozilla.bzl", "mozilla_build")
 rust_library(
     name = "rio",
     srcs = glob(["plan9/rio/src/*.rs"]),
+    visibility = ["//emacs9:__pkg__"],
 )
 
 rust_test(

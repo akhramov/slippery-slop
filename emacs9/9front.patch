@@ -1,0 +1,78 @@
+--- a/configure
++++ b/configure
+@@ -16667,7 +16667,8 @@
+ 
+ fi
+ 
+-HAVE_BE_APP=no
++# The Haiku port's C code is used for rio, with a library in place of Haiku.
++HAVE_BE_APP=yes
+ if test "${opsys}" = "haiku" && test "${with_be_app}" = "yes"; then
+          ac_ext=cpp
+ ac_cpp='$CXXCPP $CPPFLAGS'
+@@ -17388,8 +17389,6 @@
+   window_system=haiku
+   with_xft=no
+   HAIKU_OBJ="$HAIKU_OBJ haikufns.o haikuterm.o haikumenu.o haikufont.o haikuselect.o haiku_io.o"
+-  HAIKU_CXX_OBJ="haiku_support.o haiku_font_support.o haiku_draw_support.o haiku_select.o"
+-  HAIKU_LIBS="-lbe -lgame -ltranslation -ltracker" # -lgame is needed for set_mouse_position.
+ 
+   if test "${with_native_image_api}" = yes; then
+ 
+@@ -32642,7 +32641,7 @@
+ 
+ ## Use termcap instead of terminfo?
+ ## Only true for: freebsd < 40000, ms-w32, msdos, netbsd < 599002500.
+-TERMINFO=yes
++TERMINFO=no
+ ## FIXME?  In the cases below where we unconditionally set
+ ## LIBS_TERMCAP="-lncurses", this overrides LIBS_TERMCAP = -ltinfo,
+ ## if that was found above to have tputs.
+--- a/lisp/loadup.el
++++ b/lisp/loadup.el
+@@ -639,7 +639,7 @@
+                          ;; And if this branch is reached with
+                          ;; `system-type' set to Android, this is a
+                          ;; regular Emacs TTY build.  (bug#65339)
+-                         (eq system-type 'android))
++                         (memq system-type '(android plan9)))
+                      ;; Don't bother adding another name if we're just
+                      ;; building bootstrap-emacs.
+                      (member dump-mode '("pbootstrap"))))
+--- a/src/callproc.c
++++ b/src/callproc.c
+@@ -2040,7 +2040,7 @@
+   /* The Android shell is found under /system/bin, not /bin.  */
+   Vshell_file_name = build_string (sh ? sh : "/system/bin/sh");
+ #else
+-  Vshell_file_name = build_string (sh ? sh : "/bin/sh");
++  Vshell_file_name = build_string (sh ? sh : "/bin/rc");
+ #endif
+ 
+   Lisp_Object gamedir = Qnil;
+--- a/src/dispnew.c
++++ b/src/dispnew.c
+@@ -7308,7 +7308,8 @@
+ #endif
+ 
+ #ifdef HAVE_HAIKU
+-  if (!inhibit_window_system && !will_dump_p ())
++  extern bool emacs9_has_window (void);
++  if (!inhibit_window_system && !will_dump_p () && emacs9_has_window ())
+     {
+       Vinitial_window_system = Qhaiku;
+       return;
+--- a/src/haikuterm.c
++++ b/src/haikuterm.c
+@@ -3261,6 +3261,11 @@
+       inev2.arg = Qnil;
+ 
+       button_or_motion_p = 0;
++
++      /* After `continue' there may be no message left to read.  */
++      haiku_read_size (&b_size, false);
++      if (b_size < 0)
++	break;
+       haiku_read (&type, buf, b_size);
+ 
+       switch (type)

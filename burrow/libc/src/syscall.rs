@@ -10,7 +10,7 @@ use crate::process::exit_thread;
 use crate::shared::me;
 use crate::sockets::pieces;
 use crate::stat::{entries, inside, status};
-use crate::{code, futex, program, start};
+use crate::{code, futex, program, signals, start};
 use core::ffi::{c_int, CStr};
 use core::sync::atomic::Ordering::Relaxed;
 
@@ -92,10 +92,6 @@ fn sleep_for(ns: i64) -> Result {
     Ok(0)
 }
 
-fn is_console(fd: c_int) -> bool {
-    fd2path::<256>(fd).is_ok_and(|p| p.as_bytes().ends_with(b"/cons"))
-}
-
 /// Whether anybody may do that with a file. Whether we may is found out by doing it.
 fn allows(mode: u32, what: usize) -> Result {
     let anybody = (mode | mode >> 3 | mode >> 6) as usize & 7;
@@ -149,10 +145,7 @@ unsafe fn system_call(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> Result {
         }
         SYS_chdir => p9::chdir(string(a)).map(|_| 0).map_err(or(ENOENT)),
         SYS_mkdir => files::new_folder(string(a), b as u32),
-        SYS_ioctl if b as c_int == TIOCGWINSZ && is_console(fd) => {
-            put(c, Ok(winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 }))
-        }
-        SYS_ioctl => Err(Errno(ENOTTY)),
+        SYS_ioctl => crate::tty::ioctl(fd, b as c_int, c),
 
         SYS_mmap => {
             let at = memory::map(a, b, d as c_int, e as c_int, f as i64)?;
@@ -191,7 +184,9 @@ unsafe fn system_call(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> Result {
         SYS_gettid => Ok(pid() as usize),
         SYS_getuid | SYS_geteuid | SYS_getgid | SYS_getegid => Ok(1000),
         SYS_prctl => Ok(0),          // names of threads
-        SYS_rt_sigprocmask => Ok(0), // there are no signals
+        SYS_rt_sigprocmask => signals::mask(fd, b as *const u64, c as *mut u64),
+        SYS_setitimer => signals::set_timer(fd, b as *const _, c as *mut _),
+        SYS_getitimer => signals::set_timer(fd, core::ptr::null(), b as *mut _),
         SYS_sched_getaffinity => put(c, processors(b)).map(|_| 8),
         SYS_sysinfo => put(a, information()),
         SYS_sched_yield => {

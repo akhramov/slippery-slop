@@ -27,7 +27,11 @@ pub fn open(path: &CStr, flags: c_int, mode: u32) -> Result {
     if flags & O_DIRECTORY != 0 && !is_folder(&status(File::Path(path))?) {
         return Err(Errno(ENOTDIR));
     }
-    let path = if path == c"/dev/urandom" { c"/dev/random" } else { path };
+    let path = match path.to_bytes() {
+        b"/dev/urandom" => c"/dev/random",
+        b"/dev/tty" => c"/dev/cons",
+        _ => path,
+    };
     let how = flags & O_ACCMODE | has(O_TRUNC, OTRUNC) | has(O_CLOEXEC, OCEXEC);
     let new = flags & O_CREAT != 0;
     let old = if new && flags & O_EXCL != 0 { Err(Failed) } else { p9::open(path, how) };
@@ -65,6 +69,14 @@ pub fn link(path: &CStr) -> Result<Path> {
         Some(b"" | b"/fd") => Err(Errno(EINVAL)),
         Some(name) if name.starts_with(b"/fd/") => fd2path(decimal(&name[4..]) as c_int).map_err(|_| Errno(ENOENT)),
         _ => status(File::Path(path)).and(Err(Errno(EINVAL))),
+    }
+}
+
+/// What a path names, which is an open file by its number if Linux would take it from /proc.
+fn named(path: &CStr) -> File<'_> {
+    match path.to_bytes().strip_prefix(b"/proc/self/fd/") {
+        Some(number) => File::Open(decimal(number) as c_int),
+        None => File::Path(path),
     }
 }
 
@@ -276,13 +288,13 @@ pub unsafe fn system_call(n: usize, a: usize, b: usize, c: usize, d: usize) -> O
         SYS_truncate => truncate(File::Path(string(a)), b as i64),
         SYS_ftruncate => truncate(File::Open(fd), b as i64),
         SYS_fallocate => allocate(fd, b, (c + d) as i64),
-        SYS_chmod | SYS_fchmod | SYS_fchmodat => {
+        SYS_chmod | SYS_fchmod | SYS_fchmodat | SYS_fchmodat2 => {
             let change = |file: File, mode: usize| {
                 let folder = if is_folder(&status(file)?) { DMDIR } else { 0 };
                 Change::nothing().mode(mode as u32 & 0o777 | folder).apply(file)
             };
             match n {
-                SYS_chmod => change(File::Path(string(a)), b),
+                SYS_chmod => change(named(string(a)), b),
                 SYS_fchmod => change(File::Open(fd), b),
                 _ => inside(fd, string(b)).and_then(|p| change(File::Path(p.as_c()), c)),
             }

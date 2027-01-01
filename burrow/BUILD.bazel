@@ -2,7 +2,10 @@ load("@rules_python//python:defs.bzl", "py_binary", "py_library")
 load("@rules_rust//rust:defs.bzl", "rust_binary")
 load(":plan9.bzl", "for_plan9")
 
-package(default_visibility = ["//burrow:__subpackages__"])
+package(default_visibility = [
+    "//burrow:__subpackages__",
+    "//emacs9:__subpackages__",
+])
 
 exports_files([
     "plan9.ld",

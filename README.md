@@ -8,7 +8,7 @@ No support, no promises, no roadmap.
 ## The slop
 
 - [`ytunes`](ytunes): syncs music and podcasts to an iPod classic, in Lean 4
-- [`firefox9`](firefox9): Firefox for 9front (Plan 9), in a window in rio
+- [`burrow`](burrow): a web browser for 9front (Plan 9), based on Mozilla's open source code
 
 Each has a README of its own. Everything is built with Bazel from here:
 

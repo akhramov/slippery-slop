@@ -1,0 +1,18 @@
+--- a/browser/components/preferences/main.js
++++ b/browser/components/preferences/main.js
+@@ -127,11 +127,10 @@
+   },
+ ]);
+ 
+-if (AppConstants.HAVE_SHELL_SERVICE) {
+-  Preferences.addAll([
+-    { id: "browser.shell.checkDefaultBrowser", type: "bool" },
+-  ]);
+-}
++// A setting uses this even without a shell service, and the page stops if it is missing.
++Preferences.addAll([
++  { id: "browser.shell.checkDefaultBrowser", type: "bool" },
++]);
+ 
+ Preferences.addSetting({
+   id: "privateBrowsingAutoStart",

@@ -1,0 +1,17 @@
+load(":sdk.bzl", "sdk")
+
+package(default_visibility = ["//burrow:__subpackages__"])
+
+sdk(
+    name = "sdk",
+    libc = "//burrow/libc",
+    libraries = {
+        "libclang_rt.builtins.static.a": "libclang_rt.a",
+        "libp9.archive.a": "libburrowcxx.a",
+        "liblibcxx.static.stage0_cxxstdlib.a": "libc++.a",
+        "liblibcxxabi.static.a": "libc++abi.a",
+        "liblibunwind.static.a": "libunwind.a",
+        "libmusl.a": "libc.a",
+    },
+    target_compatible_with = ["//burrow:plan9"],
+)

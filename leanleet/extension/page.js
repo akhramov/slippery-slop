@@ -149,7 +149,9 @@
     me.ready = false;
     me.compiling = true;
     say("Compiling…");
+    const start = performance.now();
     const r = await ask(me.signature, plain(source));
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
     if (on !== me || source !== me.editor.getValue()) return;
     me.compiling = false;
     const severity = { error: 8, warning: 4, information: 2 };
@@ -165,7 +167,7 @@
       say(me.why, "#ef4743");
     } else if (r.c) {
       me.ready = true;
-      say(`Ready: ${Math.ceil(r.c.length / 1024)} KB of C`, "#2cbb5d");
+      say(`Ready: ${Math.ceil(r.c.length / 1024)} KB of C in ${seconds} s`, "#2cbb5d");
     } else {
       me.why = r.error ?? (errors[0] ? whyNot(errors[0], plain(source)) : "There is no C.");
       say(me.why, "#ef4743");

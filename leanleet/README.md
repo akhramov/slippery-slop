@@ -58,10 +58,22 @@ makes `bazel-bin/leanleet/solutions/two_sum.c` to paste, and `bazel test //leanl
 | `struct ListNode*` | `List Int` |
 | `struct TreeNode*` | `TreeNode`, which is in the stub |
 
-A function that changes its array, such as in Rotate Image, returns the new one instead.
+A function that changes its array, list or tree, such as in Rotate Image, returns the new one instead.
 
-`Init` and `Std.Data` are there, and numbers of any size. Not there yet: problems that ask for a class (such
-as LRU Cache), other structs (such as graphs), lists with cycles, and input and output. `dbg_trace` shows up
+A class, such as in [LRU Cache](solutions/LRUCache.lean), is a structure with the state, and each method
+returns the new state, after its result if it has one:
+
+```lean
+structure LRUCache where
+  ...
+
+def LRUCache.create (capacity : Int) : LRUCache := ...
+def LRUCache.get (obj : LRUCache) (key : Int) : Int × LRUCache := ...
+def LRUCache.put (obj : LRUCache) (key value : Int) : LRUCache := ...
+```
+
+`Init` and `Std.Data` are there, and numbers of any size. Not there yet: other structs
+(such as the `Node` of graphs), lists with cycles, and input and output. `dbg_trace` shows up
 in LeetCode's output.
 
 ## How it works

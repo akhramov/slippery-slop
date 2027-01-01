@@ -1,8 +1,11 @@
 /-!
-The function that a problem asks for: read from LeetCode's C, written as Lean, and the C between the two.
+The functions that a problem asks for: read from LeetCode's C, written as Lean, and the C between the two.
 
 LeetCode's C has lengths as arguments of their own, by convention: `int* nums, int numsSize`, and
 `int* returnSize` for the result.
+
+Mostly it is one function. A class is a `typedef struct` with a function that creates it, one for each
+method, and one that frees it. In Lean that is a type and functions that return the new state.
 -/
 
 namespace Leanleet
@@ -20,13 +23,31 @@ structure Param where
   sizes : String := ""
   deriving Repr, Inhabited
 
-structure Signature where
+inductive Role where
+  | plain | create | method | free
+  deriving BEq, Repr, Inhabited
+
+structure Function where
+  /-- In C and in Lean. -/
   name : String
+  leanName : String
+  kind : Role := .plain
+  /-- What C calls the object of a method. -/
+  self : String := ""
   params : List Param
-  /-- `none` if it changes its first array instead. -/
+  /-- `none` if it returns nothing: it changes the object, or else its first array, list or tree. -/
   result : Option Ty
+  /-- The arguments for the length of the result, and for those of its rows. -/
+  size : String := ""
+  sizes : String := ""
   /-- As in C. -/
   header : String
+  deriving Repr, Inhabited
+
+structure Signature where
+  /-- The class, if it is one. -/
+  cls : Option String
+  functions : List Function
   deriving Repr, Inhabited
 
 /-! ### Reading -/
@@ -110,30 +131,6 @@ private partial def params : List CVar → Except String (List Param)
       return { name := v.name, ty := ← ty v 0 } :: (← params vs)
     | [] => return [{ name := v.name, ty := ← ty v 0 }]
 
-/-- Reads the C that LeetCode starts with. -/
-def parseSignature (c : String) : Except String Signature := do
-  let ts := tokens (dropComments c.toList)
-  if ts.contains "typedef" then
-    throw "This problem asks for a class, which leanleet cannot do yet."
-  let head := ts.takeWhile fun t => t != "{" && t != ";"
-  let before := head.takeWhile (· != "(")
-  let inside := (head.dropWhile (· != "(")).drop 1
-  if inside.getLast? != some ")" then throw "leanleet could not find the function in LeetCode's C."
-  let f ← cvar before
-  let args := (splitOn inside.dropLast ",").filter fun a => !a.isEmpty && a != ["void"]
-  let all ← args.mapM cvar
-  let isResult (v : CVar) := v.name == "returnSize" || v.name == "returnColumnSizes"
-  let lengths := (all.filter isResult).length
-  let ps ← params (all.filter (!isResult ·))
-  let result ← if f.base == "void" && f.stars == 0 then pure none else some <$> ty f lengths
-  if result.isNone && !(ps.any fun p => p.ty matches .array _) then
-    throw "This problem changes its argument in place, which leanleet can do only with arrays."
-  let header := [("* ", "*"), (" (", "("), ("( ", "("), (" )", ")"), (" ,", ",")].foldl
-    (fun h (a, b) => h.replace a b) (" ".intercalate head)
-  return { name := f.name, params := ps, result, header }
-
-/-! ### Lean -/
-
 private def keywords : List String :=
   ["at", "by", "def", "do", "else", "end", "example", "extends", "finally", "for", "from", "fun", "have",
    "if", "in", "infix", "instance", "let", "local", "macro", "match", "mut", "namespace", "notation",
@@ -141,6 +138,96 @@ private def keywords : List String :=
    "suffices", "then", "theorem", "try", "unless", "universe", "variable", "where", "with"]
 
 private def leanName (n : String) : String := if keywords.contains n then s!"«{n}»" else n
+
+/-- The part of a file up to the next `;` or body, whether that body has anything in it, and the rest. -/
+private def nextItem (ts : List String) : List String × Bool × List String :=
+  let head := ts.takeWhile fun t => t != "{" && t != ";"
+  let rec skip (depth : Nat) (any : Bool) : List String → Bool × List String
+    | [] => (any, [])
+    | "{" :: ts => skip (depth + 1) (any || depth > 0) ts
+    | "}" :: ts => if depth ≤ 1 then (any, ts) else skip (depth - 1) any ts
+    | _ :: ts => skip depth true ts
+  match ts.drop head.length with
+  | "{" :: rest => (head, skip 0 false ("{" :: rest))
+  | rest => (head, false, rest.drop 1)
+
+private def notTheStart : String :=
+  "leanleet cannot tell what this problem asks for, as the C has been changed. \
+    Put back what LeetCode starts with in C, and choose Lean4 again."
+
+/-- What a function changes that returns nothing. -/
+private def Function.changed (f : Function) : Option Param :=
+  (f.params.find? (·.ty matches .array _)) <|> f.params.find? (·.ty matches .list | .tree)
+
+private def function (cls : Option String) (head : List String) : Except String Function := do
+  let inside := (head.dropWhile (· != "(")).drop 1
+  if inside.getLast? != some ")" then throw "leanleet could not find the function in LeetCode's C."
+  let f ← cvar (head.takeWhile (· != "("))
+  let args := (splitOn inside.dropLast ",").filter fun a => !a.isEmpty && a != ["void"]
+  let all ← args.mapM cvar
+  let isResult (v : CVar) := v.base == "int" && v.stars > 0 && v.name.startsWith "ret" &&
+    (v.name.endsWith "Size" || v.name.endsWith "Sizes")
+  let (results, all) := all.partition isResult
+  let result ← if f.base == "void" && f.stars == 0 then pure none
+    else if cls == some f.base && f.stars == 1 then pure none
+    else some <$> ty f results.length
+  let header := [("* ", "*"), (" (", "("), ("( ", "("), (" )", ")"), (" ,", ",")].foldl
+    (fun h (a, b) => h.replace a b) (" ".intercalate head)
+  let fn : Function := {
+    name := f.name, leanName := leanName f.name, params := [], result, header
+    size := (results[0]?.map (·.name)).getD "", sizes := (results[1]?.map (·.name)).getD "" }
+  let some cls := cls
+    | let ps ← params all
+      let fn := { fn with params := ps }
+      if result.isNone && fn.changed.isNone then
+        throw "This problem changes its argument in place, which leanleet can do only with arrays, lists and trees."
+      return fn
+  -- `lRUCacheGet` is `get` of `LRUCache`.
+  let short := (f.name.drop cls.length).toString
+  if (f.name.take cls.length).toString.toLower != cls.toLower || short.isEmpty then throw notTheStart
+  let leanName := s!"{cls}.{leanName ((short.take 1).toString.toLower ++ (short.drop 1).toString)}"
+  if f.base == cls then
+    return { fn with kind := .create, leanName, params := ← params all }
+  match all with
+  | obj :: rest =>
+    if obj.base != cls || obj.stars != 1 then throw notTheStart
+    let kind := if short == "Free" && rest.isEmpty && result.isNone then .free else .method
+    return { fn with kind, leanName, self := obj.name, params := ← params rest }
+  | [] => throw notTheStart
+
+/-- Reads the C that LeetCode starts with. -/
+def parseSignature (c : String) : Except String Signature := do
+  let mut ts := (tokens (dropComments c.toList)).filter fun t => t != "static" && t != "inline"
+  let mut cls := none
+  let mut heads := #[]
+  let mut written := false
+  while !ts.isEmpty do
+    let (head, body, rest) := nextItem ts
+    if head.head? == some "typedef" then
+      -- The name comes after the body.
+      if cls.isSome then throw notTheStart
+      cls := rest.head?
+      ts := rest.drop 2
+    else
+      if head.contains "(" then
+        heads := heads.push head
+        written := written || body
+      ts := rest
+  if heads.isEmpty then throw "leanleet could not find the function in LeetCode's C."
+  -- Which of several functions is LeetCode's shows only as long as they are empty.
+  if heads.size > 1 && written then throw notTheStart
+  let functions ← heads.toList.mapM (function cls)
+  if cls.isSome && !(functions.any (·.kind == .create)) then throw notTheStart
+  return { cls, functions }
+
+/-- On one line, from which `parseSignature` gets the same again. -/
+def Signature.header (s : Signature) : String :=
+  let all := "; ".intercalate (s.functions.map (·.header))
+  match s.cls with
+  | some c => s!"typedef struct \{} {c}; {all};"
+  | none => if s.functions.length == 1 then all else all ++ ";"
+
+/-! ### Lean -/
 
 private def Ty.lean (t : Ty) (inner : Bool := false) : String :=
   match t with
@@ -159,30 +246,54 @@ private def Ty.hasTree : Ty → Bool
   | .array e => e.hasTree
   | _ => false
 
-/-- The array that the function changes. -/
-private def Signature.changed (s : Signature) : Option Param :=
-  s.params.find? fun p => p.ty matches .array _
+private def Function.leanResult (f : Function) (cls : Option String) : String :=
+  match f.kind, f.result with
+  | .method, some t => s!"{t.lean true} × {cls.getD ""}"
+  | .plain, r => ((r <|> f.changed.map (·.ty)).getD .int).lean
+  | _, _ => cls.getD ""
 
-private def Signature.leanResult (s : Signature) : String :=
-  ((s.result <|> s.changed.map (·.ty)).getD .int).lean
+/-- Those that there is Lean for. -/
+def Signature.inLean (s : Signature) : List Function := s.functions.filter (·.kind != .free)
 
 /-- What to start from. -/
 def Signature.stub (s : Signature) : String := Id.run do
   let mut out := ""
-  if s.params.any (·.ty.hasTree) || s.result.any (·.hasTree) then
+  let types := s.functions.flatMap fun f => f.params.map (·.ty) ++ f.result.toList
+  if types.any (·.hasTree) then
     out := out ++ "inductive TreeNode where\n  | nil\n  | node (val : Int) (left right : TreeNode)\n\n"
-  if s.result.isNone then
-    out := out ++ s!"/-- The result is what `{(s.changed.map (·.name)).getD ""}` is to become. -/\n"
-  let ps := s.params.map fun p => s!" ({leanName p.name} : {p.ty.lean})"
-  return out ++ s!"def {leanName s.name}{String.join ps} : {s.leanResult} :=\n  sorry\n"
+  if let some c := s.cls then
+    out := out ++ s!"/-- The state. Each method returns the new one. -/\nstructure {c} where\n\n"
+  let defs := s.inLean.map fun f =>
+    let note := if f.kind == .plain && f.result.isNone then
+      s!"/-- The result is what `{(f.changed.map (·.name)).getD ""}` is to become. -/\n" else ""
+    let self := if f.kind == .method then s!" ({leanName f.self} : {s.cls.getD ""})" else ""
+    let ps := f.params.map fun p => s!" ({leanName p.name} : {p.ty.lean})"
+    note ++ s!"def {f.leanName}{self}{String.join ps} : {f.leanResult s.cls} :=\n  sorry\n"
+  return out ++ "\n".intercalate defs
 
-/-- What goes after the solution. It is an error there if the solution's type is not the right one. -/
+/-- The name in C of what `adapter` makes of a function. -/
+private def exported (i : Nat) : String := s!"leanleet_solution{i}"
+
+def Signature.exported (s : Signature) : List String := (List.range s.inLean.length).map Leanleet.exported
+
+/-- What goes after the solution, in three lines for each function. It is an error there if the solution's
+type is not the right one.
+
+One without arguments gets one, as it would be a variable in C otherwise. The state goes in and out in pairs, as Lean passes some types as something else than objects when they are on
+their own, and the C does not know what the state is. -/
 def Signature.adapter (s : Signature) : String :=
-  let type := " → ".intercalate (s.params.map (·.ty.lean) ++ [s.leanResult])
-  let ps := String.join (s.params.zipIdx.map fun (_, i) => s!" a{i}")
-  let binders := String.join (s.params.zipIdx.map fun (p, i) => s!" (a{i} : {p.ty.lean})")
-  s!"\n@[export leanleet_solution] def Leanleet.solution{binders} : {s.leanResult} :=\n  \
-    ({leanName s.name} : {type}){ps}\n"
+  String.join <| s.inLean.zipIdx.map fun (f, i) =>
+    let c := s.cls.getD ""
+    let self := f.kind == .method
+    let result := f.leanResult s.cls
+    let type := " → ".intercalate ((if self then [c] else []) ++ f.params.map (·.ty.lean) ++ [result])
+    let ps := String.join (f.params.zipIdx.map fun (_, i) => s!" a{i}")
+    let binders := (if self then s!" (s : {c} × Unit)" else if f.params.isEmpty then " (_ : Unit)" else "") ++
+      String.join (f.params.zipIdx.map fun (p, i) => s!" (a{i} : {p.ty.lean})")
+    let call := s!"(_root_.{f.leanName} : {type}){if self then " s.1" else ""}{ps}"
+    let (out, call) := if f.kind == .plain || (self && f.result.isSome) then (result, call)
+      else (s!"Unit × {c}", s!"((), {call})")
+    s!"\n@[export {Leanleet.exported i}] def Leanleet.solution{i}{binders} : {out} :=\n  {call}\n"
 
 /-! ### C -/
 
@@ -249,26 +360,53 @@ private def Ty.store (t : Ty) (e to size sizes : String) (depth : Nat := 0) : St
       | _ => s!"{to}[{i}]={el.ofObject s!"{a}[{i}]" "" ""};"
     s!"\{lean_object**{a}=lean_array_cptr({e});\
       for(size_t {i}=0;{i}<lean_array_size({e})&&{i}<(size_t){size};{i}++)\{{item}}}"
+  -- C has the first node, so that one has to stay the first.
+  | .list | .tree => s!"\{{t.c} lc_v={t.ofObject e "" ""};if({to}&&lc_v)*{to}=*lc_v;}"
   | _ => ""
 
-/-- The function that LeetCode calls. -/
-def Signature.wrapper (s : Signature) : String := Id.run do
-  let mut out := s!"{s.header}\{leanleet_start();"
+private def Function.wrapper (f : Function) (cls exported : String) : String := Id.run do
+  let mut out := s!"{f.header}\{leanleet_start();"
+  if f.kind == .free then
+    return out ++ s!"lean_dec({f.self}->state);free({f.self});}\n"
   let mut args := []
-  for (p, i) in s.params.zipIdx do
+  if f.kind == .method then
+    -- It gives its state away, so that Lean can change that in place.
+    out := out ++ s!"lean_object*lc_s=lean_alloc_ctor(0,2,0);lean_ctor_set(lc_s,0,{f.self}->state);\
+      lean_ctor_set(lc_s,1,lean_box(0));"
+    args := ["lc_s"]
+  for (p, i) in f.params.zipIdx do
     if p.ty.unboxed then
       args := args ++ [if p.ty == .char then s!"(unsigned char){p.name}" else p.name]
     else
-      out := out ++ s!"lean_object*p{i}={p.ty.toObject p.name p.size p.sizes};"
-      args := args ++ [s!"p{i}"]
-  let call := s!"leanleet_solution({", ".intercalate args})"
-  match s.result with
-  | some t =>
+      out := out ++ s!"lean_object*lc_p{i}={p.ty.toObject p.name p.size p.sizes};"
+      args := args ++ [s!"lc_p{i}"]
+  if args.isEmpty then args := ["lean_box(0)"]
+  let call := s!"{exported}({", ".intercalate args})"
+  let value (t : Ty) (e : String) := t.ofObject e s!"*{f.size}" (if f.sizes.isEmpty then "" else s!"(*{f.sizes})")
+  let state (to : String) := s!"{to}->state=lean_ctor_get(lc_r,1);lean_inc({to}->state);"
+  match f.kind, f.result with
+  | .create, _ =>
+    return out ++ s!"lean_object*lc_r={call};{cls}*lc_o=malloc(sizeof({cls}));{state "lc_o"}\
+      lean_dec(lc_r);return lc_o;}\n"
+  | .method, none => return out ++ s!"lean_object*lc_r={call};{state f.self}lean_dec(lc_r);}\n"
+  | .method, some t =>
+    return out ++ s!"lean_object*lc_r={call};{state f.self}{t.c} lc_v={value t "lean_ctor_get(lc_r,0)"};\
+      lean_dec(lc_r);return lc_v;}\n"
+  | _, some t =>
     if t.unboxed then return out ++ s!"return {call};}\n"
-    let value := t.ofObject "r" "*returnSize" (if t matches .array (.array _) then "(*returnColumnSizes)" else "")
-    return out ++ s!"lean_object*r={call};{t.c} v={value};lean_dec(r);return v;}\n"
-  | none =>
-    let p := s.changed.getD default
-    return out ++ s!"lean_object*r={call};{p.ty.store "r" p.name p.size p.sizes}lean_dec(r);}\n"
+    return out ++ s!"lean_object*lc_r={call};{t.c} lc_v={value t "lc_r"};lean_dec(lc_r);return lc_v;}\n"
+  | _, none =>
+    let p := f.changed.getD default
+    return out ++ s!"lean_object*lc_r={call};{p.ty.store "lc_r" p.name p.size p.sizes}lean_dec(lc_r);}\n"
+
+/-- What LeetCode calls. -/
+def Signature.wrapper (s : Signature) : String := Id.run do
+  let cls := s.cls.getD ""
+  let mut out := if s.cls.isSome then s!"typedef struct\{lean_object*state;}{cls};\n" else ""
+  let mut exported := s.exported
+  for f in s.functions do
+    out := out ++ f.wrapper cls (exported.headD "")
+    if f.kind != .free then exported := exported.drop 1
+  return out
 
 end Leanleet

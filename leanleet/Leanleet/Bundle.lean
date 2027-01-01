@@ -84,13 +84,13 @@ private partial def bodyOf (s : Slice) : Nat :=
       | _ => go (i + 1) depth
   go s.start 0
 
-/-- `root` is the function that LeetCode calls, in `c` with the rest of the solution. `source` is the Lean
-that it is from. That and the `header` of the function go in comments, from which the extension takes them
+/-- `roots` are the functions that LeetCode calls, in `c` with the rest of the solution. `source` is the Lean
+that it is from. That and the `header` of the functions go in comments, from which the extension takes them
 again on another computer. -/
-def bundle (lib : Library) (c : ByteArray) (root header source : String) : Except String String := do
+def bundle (lib : Library) (c : ByteArray) (roots : List String) (header source : String) : Except String String := do
   let own := (entries c).foldl (init := ({} : Own)) fun m (n, e) =>
     m.alter n fun es => some (es.getD [] ++ [e])
-  let (_, s) := (visit own lib root).run {}
+  let (_, s) := (roots.forM (visit own lib)).run {}
   if !s.missing.isEmpty then throw (explain s.missing)
   let mut names : Std.HashMap String String := {}
   for part in [s.types, s.globals, s.functions] do
@@ -112,6 +112,7 @@ def bundle (lib : Library) (c : ByteArray) (root header source : String) : Excep
   out := out ++ (source.replace "*/" "* /").trimAscii.toString ++ "\n*/\n"
   for h in ["limits", "math", "stdatomic", "stdbool", "stddef", "stdint", "stdio", "stdlib", "string"] do
     out := out ++ s!"#include <{h}.h>\n"
+  out := out ++ "#pragma GCC diagnostic ignored \"-Wmisleading-indentation\"\n"
   out := out ++ "#ifndef LEANLEET_PLAIN_MALLOC\n#define LEANLEET_PLAIN_MALLOC 0\n#endif\n"
   out := out ++ "#define LEAN_ONCE_CELL_INITIALIZER {0}\n"
   out := out ++ "#define LEAN_SCALAR_PTR_LITERAL(a,b,c,d,e,f,g,h) (lean_object*)((uint64_t)a|(uint64_t)b<<8|\
@@ -123,6 +124,7 @@ def bundle (lib : Library) (c : ByteArray) (root header source : String) : Excep
   for (x, object) in s.starts do
     out := out ++ s!"{rename x}={rename ("_init_" ++ x)}();"
     if object then out := out ++ s!"lean_mark_persistent({rename x});"
+    out := out ++ "\n"
   out := out ++ "}\n"
   for f in s.functions do out := out ++ minify f rename ++ "\n"
   return out

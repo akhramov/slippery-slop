@@ -154,8 +154,11 @@
       startLineNumber: m.line, startColumn: m.column + 1, endLineNumber: m.endLine, endColumn: m.endColumn + 1,
     })));
     const errors = messages.filter((m) => m.severity === "error");
-    if (r.c) {
-      me.below.getModel().setValue(r.c);
+    if (r.c) me.below.getModel().setValue(r.c);
+    if (r.c && me.below.getModel().getValue() !== r.c) {
+      me.why = "LeetCode's editor did not take all of the C.";
+      say(me.why, "#ef4743");
+    } else if (r.c) {
       me.ready = true;
       say(`Ready: ${Math.ceil(r.c.length / 1024)} KB of C`, "#2cbb5d");
     } else {

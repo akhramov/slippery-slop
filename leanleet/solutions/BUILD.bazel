@@ -4,6 +4,10 @@ package(default_visibility = ["//visibility:public"])
 
 # Each problem's solution is C in `bazel-bin/leanleet/solutions/<name>.c`.
 SOLUTIONS = {
+    "codec": (
+        "Codec.lean",
+        "char* serialize(struct TreeNode* root) {} struct TreeNode* deserialize(char* data) {}",
+    ),
     "group_anagrams": (
         "GroupAnagrams.lean",
         "char*** groupAnagrams(char** strs, int strsSize, int* returnSize, int** returnColumnSizes)",
@@ -16,13 +20,35 @@ SOLUTIONS = {
         "LongestSubstring.lean",
         "int lengthOfLongestSubstring(char* s)",
     ),
+    "lru_cache": (
+        "LRUCache.lean",
+        """typedef struct {} LRUCache;
+        LRUCache* lRUCacheCreate(int capacity) {}
+        int lRUCacheGet(LRUCache* obj, int key) {}
+        void lRUCachePut(LRUCache* obj, int key, int value) {}
+        void lRUCacheFree(LRUCache* obj) {}""",
+    ),
     "merge_k_lists": (
         "MergeKLists.lean",
         "struct ListNode* mergeKLists(struct ListNode** lists, int listsSize)",
     ),
+    "min_stack": (
+        "MinStack.lean",
+        """typedef struct {} MinStack;
+        MinStack* minStackCreate() {}
+        void minStackPush(MinStack* obj, int val) {}
+        void minStackPop(MinStack* obj) {}
+        int minStackTop(MinStack* obj) {}
+        int minStackGetMin(MinStack* obj) {}
+        void minStackFree(MinStack* obj) {}""",
+    ),
     "my_pow": (
         "MyPow.lean",
         "double myPow(double x, int n)",
+    ),
+    "reorder_list": (
+        "ReorderList.lean",
+        "void reorderList(struct ListNode* head)",
     ),
     "rotate_image": (
         "RotateImage.lean",
@@ -51,6 +77,8 @@ SOLUTIONS = {
     leetcode_test(
         name = name + "_test",
         src = "//leanleet/tests:{}.c".format(name),
+        # The leak check counts what malloc gave.
+        plain_malloc = name == "lru_cache",
         solution = name,
     )
     for name in SOLUTIONS

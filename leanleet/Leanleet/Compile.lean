@@ -63,8 +63,9 @@ private def message (s : Signature) (last : Nat) (line : String) : Option Messag
   if l ≤ last then
     return { severity, line := l, column := c, endLine := el, endColumn := ec, text }
   -- It is about what comes after the solution, which its author does not see.
+  let name := ((s.inLean[(l - last - 1) / 3]?).map (·.leanName)).getD "function"
   return { severity, line := last, column := 0, endLine := last, endColumn := 1000
-           text := s!"LeetCode asks for a `{s.name}` of another type, or there is none.\n{text}" }
+           text := s!"LeetCode asks for a `{name}` of another type, or there is none.\n{text}" }
 
 def compile (cfg : Config) (s : Signature) (source : String) : IO Result :=
   IO.FS.withTempDir fun dir => do
@@ -80,7 +81,7 @@ def compile (cfg : Config) (s : Signature) (source : String) : IO Result :=
     if out.exitCode != 0 then
       return fail s!"Lean failed with exit code {out.exitCode}.\n{out.stdout}{out.stderr}"
     let c ← IO.FS.readFile (dir / "solution.c")
-    match bundle cfg.library (c ++ s.wrapper).toUTF8 s.name s.header source with
+    match bundle cfg.library (c ++ s.wrapper).toUTF8 (s.functions.map (·.name)) s.header source with
     | .ok c => return { messages, c := some c }
     | .error e => return fail e
 

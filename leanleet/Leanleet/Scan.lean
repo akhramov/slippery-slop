@@ -192,10 +192,11 @@ def startValues (s : Slice) : Array String :=
   (foldNames s (#[], "") fun (out, last) w =>
     (if w == "_init_" ++ last then out.push last else out, w)).1
 
-/-- The declaration without its white space, and with its names changed. -/
+/-- The declaration without most of its white space, and with its names changed. Its lines are short, as
+LeetCode's editor cuts off all that is after 10000 characters. -/
 partial def minify (s : Slice) (rename : String → String) : String :=
   let d := s.data
-  let rec go (i : Nat) (prev : UInt8) (out : String) : String :=
+  let rec go (i : Nat) (prev : UInt8) (out : String) (line : Nat := 0) : String :=
     if i >= s.stop then out
     else
       let j := skipTrivia d i
@@ -203,15 +204,18 @@ partial def minify (s : Slice) (rename : String → String) : String :=
       if j >= s.stop then out
       else
         let apart := j > i && isIdent prev == isIdent b
-        let out := if apart then out.push ' ' else out
+        -- After `;`, `,`, `{` or `}`.
+        let wrap := out.utf8ByteSize > line + 120 && (prev == 59 || prev == 44 || prev == 123 || prev == 125)
+        let out := if wrap then out.push '\n' else if apart then out.push ' ' else out
+        let line := if wrap then out.utf8ByteSize else line
         if b == 34 || b == 39 then
           let k := skipLiteral d j
-          go k b (out ++ text d j k)
+          go k b (out ++ text d j k) line
         else if isIdent b then
           let k := skipWhile d isIdent j
           let w := text d j k
-          go k b (if w == "LEAN_EXPORT" then out else out ++ rename w)
-        else go (j + 1) b (out.push (Char.ofNat b.toNat))
+          go k b (if w == "LEAN_EXPORT" then out else out ++ rename w) line
+        else go (j + 1) b (out.push (Char.ofNat b.toNat)) line
   go s.start 32 ""
 
 end Leanleet

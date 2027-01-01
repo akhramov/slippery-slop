@@ -1,0 +1,12 @@
+--- a/media/libcubeb/src/moz.build
++++ b/media/libcubeb/src/moz.build
+@@ -41,6 +41,9 @@
+ if CONFIG['MOZ_PULSEAUDIO']:
+     DEFINES['USE_PULSE_RUST'] = True
+ 
++if CONFIG["MOZ_PLAN9"]:
++    DEFINES['USE_PLAN9_RUST'] = True
++
+ if CONFIG['MOZ_JACK']:
+     SOURCES += [
+         'cubeb_jack.cpp',

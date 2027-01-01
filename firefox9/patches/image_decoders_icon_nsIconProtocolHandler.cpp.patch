@@ -1,0 +1,32 @@
+--- a/image/decoders/icon/nsIconProtocolHandler.cpp
++++ b/image/decoders/icon/nsIconProtocolHandler.cpp
+@@ -6,7 +6,9 @@
+ #include "nsIconProtocolHandler.h"
+ 
+ #include "nsContentUtils.h"
+-#include "nsIconChannel.h"
++#ifndef MOZ_WIDGET_PLAN9
++#  include "nsIconChannel.h"
++#endif
+ #include "nsIconURI.h"
+ #include "nsCRT.h"
+ #include "nsCOMPtr.h"
+@@ -45,6 +47,10 @@
+     return NS_ERROR_CONTENT_BLOCKED;
+   }
+ 
++#ifdef MOZ_WIDGET_PLAN9
++  // There are no system icons.
++  return NS_ERROR_NOT_IMPLEMENTED;
++#else
+   nsIconChannel* channel = new nsIconChannel;
+   if (!channel) {
+     return NS_ERROR_OUT_OF_MEMORY;
+@@ -58,6 +64,7 @@
+   }
+ 
+   *result = channel;
++#endif
+   return NS_OK;
+ }
+ 

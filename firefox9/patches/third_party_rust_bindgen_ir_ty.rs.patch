@@ -1,0 +1,21 @@
+--- a/third_party/rust/bindgen/ir/ty.rs
++++ b/third_party/rust/bindgen/ir/ty.rs
+@@ -223,7 +223,7 @@
+                 TypeKind::Comp(ref ci) => ci.layout(ctx),
+                 TypeKind::Array(inner, 0) => Some(Layout::new(
+                     0,
+-                    ctx.resolve_type(inner).layout(ctx)?.align,
++                    ctx.resolve_item_fallible(inner)?.expect_type().layout(ctx)?.align,
+                 )),
+                 // FIXME(emilio): This is a hack for anonymous union templates.
+                 // Use the actual pointer size!
+@@ -232,7 +232,8 @@
+                     ctx.target_pointer_size(),
+                 )),
+                 TypeKind::ResolvedTypeRef(inner) => {
+-                    ctx.resolve_type(inner).layout(ctx)
++                    // It may still be being parsed, when this is in a template.
++                    ctx.resolve_item_fallible(inner)?.expect_type().layout(ctx)
+                 }
+                 _ => None,
+             }

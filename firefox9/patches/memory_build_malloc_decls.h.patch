@@ -1,0 +1,14 @@
+--- a/memory/build/malloc_decls.h
++++ b/memory/build/malloc_decls.h
+@@ -45,8 +45,9 @@
+ // declares the functions in question as `throw()`.  Not all platforms
+ // consistent declare certain functions as `throw()`, though.
+ 
+-// Bionic and OS X don't seem to care about `throw()`ness.
+-#  if defined(ANDROID) || defined(XP_DARWIN)
++// Bionic, musl and OS X don't seem to care about `throw()`ness.
++#  if defined(ANDROID) || defined(XP_DARWIN) || \
++      (defined(XP_LINUX) && !defined(__GLIBC__))
+ #    undef NOTHROW_MALLOC_DECL
+ #    define NOTHROW_MALLOC_DECL MALLOC_DECL
+ // Some places don't care about the distinction.

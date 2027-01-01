@@ -1,0 +1,11 @@
+--- a/toolkit/components/processtools/moz.build
++++ b/toolkit/components/processtools/moz.build
+@@ -36,7 +36,7 @@
+ 
+ # Platform-specific implementations of `ProcInfo`.
+ toolkit = CONFIG["MOZ_WIDGET_TOOLKIT"]
+-if toolkit == "gtk" or toolkit == "android":
++if toolkit in ("gtk", "android", "plan9"):
+     if CONFIG["OS_TARGET"] in ("FreeBSD", "OpenBSD"):
+         UNIFIED_SOURCES += ["ProcInfo_bsd.cpp"]
+     elif CONFIG["OS_TARGET"] == "SunOS":

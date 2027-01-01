@@ -1,0 +1,11 @@
+--- a/widget/Theme.cpp
++++ b/widget/Theme.cpp
+@@ -1499,7 +1499,7 @@
+   return MakeUnique<ScrollbarDrawingWin>();
+ #elif defined(MOZ_WIDGET_COCOA) || defined(MOZ_WIDGET_UIKIT)
+   return MakeUnique<ScrollbarDrawingCocoa>();
+-#elif MOZ_WIDGET_GTK
++#elif defined(MOZ_WIDGET_GTK) || defined(MOZ_WIDGET_PLAN9)
+   return MakeUnique<ScrollbarDrawingGTK>();
+ #elif ANDROID
+   return MakeUnique<ScrollbarDrawingAndroid>();

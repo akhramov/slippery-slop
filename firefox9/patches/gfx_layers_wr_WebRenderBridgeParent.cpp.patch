@@ -1,0 +1,11 @@
+--- a/gfx/layers/wr/WebRenderBridgeParent.cpp
++++ b/gfx/layers/wr/WebRenderBridgeParent.cpp
+@@ -659,7 +659,7 @@
+       gfx::FontType::MAC
+ #elif defined(MOZ_WIDGET_GTK)
+       gfx::FontType::FONTCONFIG
+-#elif defined(MOZ_WIDGET_ANDROID)
++#elif defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_PLAN9)
+       gfx::FontType::FREETYPE
+ #else
+       gfx::FontType::UNKNOWN

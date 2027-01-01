@@ -1,0 +1,15 @@
+--- a/uriloader/exthandler/moz.build
++++ b/uriloader/exthandler/moz.build
+@@ -82,7 +82,11 @@
+         osdir + "/nsOSHelperAppService.cpp",
+     ]
+ 
+-if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
++if CONFIG["MOZ_WIDGET_TOOLKIT"] == "plan9":
++    UNIFIED_SOURCES += [
++        "unix/nsMIMEInfoUnix.cpp",
++    ]
++elif CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
+     UNIFIED_SOURCES += [
+         "unix/nsGNOMERegistry.cpp",
+         "unix/nsMIMEInfoUnix.cpp",

@@ -1,0 +1,108 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+load("@rules_rust//rust:defs.bzl", "rust_binary")
+load(":plan9.bzl", "for_plan9")
+
+package(default_visibility = ["//firefox9:__subpackages__"])
+
+exports_files([
+    "plan9.ld",
+])
+
+# Of Firefox, one for each file.
+filegroup(
+    name = "patches",
+    srcs = glob(["patches/*.patch"]),
+)
+
+# Everything that is not Plan 9 has the default, so this toolchain is never chosen for it.
+constraint_setting(
+    name = "kernel",
+    default_constraint_value = ":other",
+)
+
+constraint_value(
+    name = "other",
+    constraint_setting = ":kernel",
+)
+
+constraint_value(
+    name = "plan9",
+    constraint_setting = ":kernel",
+)
+
+# As far as clang knows this is Linux with musl.
+platform(
+    name = "plan9_amd64",
+    constraint_values = [
+        ":plan9",
+        "@llvm//constraints/cxxstdlib:libcxx",
+        "@llvm//constraints/libc:musl",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+
+toolchain(
+    name = "plan9_toolchain",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = [
+        ":plan9",
+        "@platforms//cpu:x86_64",
+    ],
+    toolchain = "@llvm_toolchains//:linux_x86_64_cc_toolchain",
+    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+)
+
+rust_binary(
+    name = "elf2aout",
+    srcs = ["elf2aout.rs"],
+)
+
+genrule(
+    name = "image",
+    srcs = ["@plan9front_image//file"],
+    outs = ["9front.qcow2"],
+    cmd = "gzip -dc $< >$@",
+    tags = ["manual"],
+)
+
+# Firefox. Not built by //..., as it takes long.
+for_plan9(
+    name = "firefox9",
+    src = "//firefox9/browser:firefox",
+    out = "firefox",
+    tags = ["manual"],
+)
+
+# Opens it in a VM. This and the next need QEMU and KVM.
+py_binary(
+    name = "run",
+    srcs = ["run.py"],
+    args = [
+        "$(rootpath :image)",
+        "$(rootpath :firefox9)",
+    ],
+    data = [
+        ":firefox9",
+        ":image",
+    ],
+    tags = ["manual"],
+    deps = [":vm_lib"],
+)
+
+py_library(
+    name = "vm_lib",
+    srcs = ["vm.py"],
+)
+
+# Runs other things there.
+py_binary(
+    name = "vm",
+    srcs = ["vm.py"],
+    args = ["$(rootpath :image)"],
+    data = [":image"],
+    tags = ["manual"],
+)

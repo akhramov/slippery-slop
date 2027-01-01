@@ -1,0 +1,11 @@
+--- a/config/external/nspr/pr/moz.build
++++ b/config/external/nspr/pr/moz.build
+@@ -20,6 +20,8 @@
+ OS_LIBS += CONFIG["SOCKET_LIBS"]
+ 
+ DEFINES["_NSPR_BUILD_"] = True
++if CONFIG["MOZ_PLAN9"]:
++    DEFINES["NO_DLOPEN_NULL"] = True
+ if CONFIG["OS_ARCH"] == "Linux":
+     OS_LIBS += CONFIG["REALTIME_LIBS"]
+     DEFINES["LINUX"] = True

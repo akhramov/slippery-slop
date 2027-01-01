@@ -1,0 +1,36 @@
+--- a/js/src/jit/WasmBCE.cpp
++++ b/js/src/jit/WasmBCE.cpp
+@@ -102,6 +102,13 @@
+             MOZ_CRASH();
+         }
+ 
++#ifdef MOZ_PLAN9
++        // The access may be up to 16 bytes long, and no protected page follows.
++        if (bc->target() == MWasmBoundsCheck::Memory) {
++          initialLength -= std::min<uint64_t>(initialLength, 15);
++        }
++#endif
++
+         if (addrConstantValue < initialLength) {
+           bc->setRedundant();
+           if (JitOptions.spectreIndexMasking) {
+@@ -127,7 +134,18 @@
+           }
+         } else {
+           MWasmBoundsCheck* prevCheckOfSameAddr = ptr->value();
+-          if (prevCheckOfSameAddr->block()->dominates(block)) {
++          bool covered = true;
++#ifdef MOZ_PLAN9
++          // There is another limit for each size of access.
++          covered = bc->boundsCheckLimit()->isWasmLoadInstance() &&
++                    prevCheckOfSameAddr->boundsCheckLimit()
++                        ->isWasmLoadInstance() &&
++                    bc->boundsCheckLimit()->toWasmLoadInstance()->offset() ==
++                        prevCheckOfSameAddr->boundsCheckLimit()
++                            ->toWasmLoadInstance()
++                            ->offset();
++#endif
++          if (covered && prevCheckOfSameAddr->block()->dominates(block)) {
+             bc->setRedundant();
+             if (JitOptions.spectreIndexMasking) {
+               bc->replaceAllUsesWith(prevCheckOfSameAddr);

@@ -1,0 +1,20 @@
+--- a/gfx/2d/UnscaledFontFreeType.cpp
++++ b/gfx/2d/UnscaledFontFreeType.cpp
+@@ -18,7 +18,7 @@
+ #include <sys/stat.h>
+ #include <sys/mman.h>
+ 
+-#ifdef MOZ_WIDGET_ANDROID
++#if defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_PLAN9)
+ #  include <linux/magic.h>
+ #  include <sys/vfs.h>
+ #endif
+@@ -186,7 +186,7 @@
+   }
+ }
+ 
+-#ifdef MOZ_WIDGET_ANDROID
++#if defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_PLAN9)
+ 
+ #  ifndef TMPFS_MAGIC
+ #    define TMPFS_MAGIC 0x01021994

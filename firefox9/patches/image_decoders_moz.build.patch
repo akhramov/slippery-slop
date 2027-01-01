@@ -1,0 +1,11 @@
+--- a/image/decoders/moz.build
++++ b/image/decoders/moz.build
+@@ -14,6 +14,8 @@
+ 
+ if toolkit == "cocoa":
+     DIRS += ["icon/mac", "icon"]
++elif toolkit == "plan9":
++    DIRS += ["icon"]
+ elif toolkit == "android":
+     DIRS += ["icon/android", "icon"]
+ 

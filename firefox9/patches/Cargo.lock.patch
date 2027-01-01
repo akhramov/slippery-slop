@@ -1,0 +1,62 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1614,6 +1614,13 @@
+ ]
+ 
+ [[package]]
++name = "cubeb-plan9"
++version = "0.1.0"
++dependencies = [
++ "cubeb-backend",
++]
++
++[[package]]
+ name = "cubeb-pulse"
+ version = "0.5.0"
+ source = "git+https://github.com/mozilla/cubeb-pulse-rs?rev=ff41e87c88204b69921968795d658efd59793fff#ff41e87c88204b69921968795d658efd59793fff"
+@@ -2271,6 +2278,10 @@
+ ]
+ 
+ [[package]]
++name = "ffvpx-plan9"
++version = "0.1.0"
++
++[[package]]
+ name = "filetime_win"
+ version = "0.2.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -2913,6 +2924,7 @@
+  "crash_helper_client",
+  "crypto_hash",
+  "cubeb-coreaudio",
++ "cubeb-plan9",
+  "cubeb-pulse",
+  "cubeb-sys",
+  "dap_ffi",
+@@ -2923,6 +2935,7 @@
+  "dom_fragmentdirectives",
+  "encoding_glue",
+  "etagere",
++ "ffvpx-plan9",
+  "fluent",
+  "fluent-fallback",
+  "fluent-ffi",
+@@ -2979,6 +2992,7 @@
+  "profiler_helper",
+  "qcms",
+  "qwac-trust-anchors",
++ "rio",
+  "rsdparsa_capi",
+  "rure",
+  "rusqlite 0.37.0",
+@@ -6875,6 +6889,10 @@
+ ]
+ 
+ [[package]]
++name = "rio"
++version = "0.1.0"
++
++[[package]]
+ name = "rkv"
+ version = "0.20.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"

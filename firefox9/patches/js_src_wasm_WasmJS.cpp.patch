@@ -1,0 +1,65 @@
+--- a/js/src/wasm/WasmJS.cpp
++++ b/js/src/wasm/WasmJS.cpp
+@@ -26,6 +26,7 @@
+ #include "ds/IdValuePair.h"            // js::IdValuePair
+ #include "frontend/FrontendContext.h"  // AutoReportFrontendContext
+ #include "gc/GCContext.h"
++#include "gc/PublicIterators.h"  // js::RealmsIter
+ #include "jit/AtomicOperations.h"
+ #include "jit/FlushICache.h"
+ #include "jit/JitContext.h"
+@@ -3094,10 +3095,45 @@
+   return !isHuge() && !buffer().wasmSourceMaxPages();
+ }
+ 
++bool WasmMemoryObject::needsGrowObservers() const {
++#ifdef MOZ_PLAN9
++  // They have the actual length as the limit.
++  if (!isShared()) {
++    return true;
++  }
++#endif
++  return movingGrowable();
++}
++
++#ifdef MOZ_PLAN9
++/* static */
++void WasmMemoryObject::bufferResized(JSContext* cx,
++                                     ArrayBufferObject* buffer) {
++  for (RealmsIter realm(cx->runtime()); !realm.done(); realm.next()) {
++    for (Instance* instance : realm->wasm.instances()) {
++      for (uint32_t i = 0; i < instance->codeMeta().memories.length(); i++) {
++        WasmMemoryObject* memory = instance->memory(i);
++        if (!memory->isShared() && &memory->buffer() == buffer) {
++          instance->onMovingGrowMemory(memory);
++        }
++      }
++    }
++  }
++}
++#endif
++
+ size_t WasmMemoryObject::boundsCheckLimit() const {
+   if (!buffer().isWasm() || isHuge()) {
+     return buffer().byteLength();
+   }
++#ifdef MOZ_PLAN9
++  // Without protected pages, the limit has to be the length. Shared memories
++  // that can grow are the exception: the instances of other threads would not
++  // hear of it, so what is behind their end reads as zero.
++  if (!isShared()) {
++    return buffer().byteLength();
++  }
++#endif
+ #ifdef ENABLE_WASM_CUSTOM_PAGE_SIZES
+   // For tiny page sizes, we need to use the actual byte length as the bounds
+   // check as we cannot rely on virtual memory for accesses between the byte
+@@ -3135,7 +3171,7 @@
+ 
+ bool WasmMemoryObject::addMovingGrowObserver(JSContext* cx,
+                                              WasmInstanceObject* instance) {
+-  MOZ_ASSERT(movingGrowable());
++  MOZ_ASSERT(needsGrowObservers());
+ 
+   InstanceSet* observers = getOrCreateObservers(cx);
+   if (!observers) {

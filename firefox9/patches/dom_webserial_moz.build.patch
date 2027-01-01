@@ -1,0 +1,11 @@
+--- a/dom/webserial/moz.build
++++ b/dom/webserial/moz.build
+@@ -26,6 +26,8 @@
+         "cfgmgr32",
+         "setupapi",
+     ]
++elif CONFIG["MOZ_PLAN9"]:
++    pass
+ elif (CONFIG["OS_TARGET"] == "Darwin" and CONFIG["TARGET_OS"] != "iOS") or CONFIG[
+     "OS_TARGET"
+ ] == "Linux":

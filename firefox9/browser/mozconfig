@@ -1,0 +1,39 @@
+# Firefox for 9front. SDK, RUST and CBINDGEN are set by who uses this, and nasm is on its path.
+ac_add_options --enable-project=browser
+ac_add_options --target=x86_64-unknown-linux-musl
+ac_add_options --enable-default-toolkit=cairo-plan9
+ac_add_options --without-sysroot
+ac_add_options --disable-bootstrap
+ac_add_options --without-wasm-sandboxed-libraries
+
+ac_add_options --enable-optimize
+ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
+ac_add_options --disable-tests
+
+# Our patches to wasm need its exact limits for bounds checks.
+ac_add_options --enable-wasm-custom-page-sizes
+
+# Ours, for /dev/audio, is always there.
+ac_add_options --disable-audio-backends
+
+# What there is nothing for on 9front, or not yet.
+ac_add_options --disable-accessibility
+ac_add_options --disable-crashreporter
+ac_add_options --disable-necko-wifi
+ac_add_options --disable-parental-controls
+ac_add_options --disable-printing
+ac_add_options --disable-sandbox
+ac_add_options --disable-synth-speechd
+ac_add_options --disable-updater
+ac_add_options --disable-webrtc
+
+export CC="$SDK/bin/plan9-cc"
+export CXX="$SDK/bin/plan9-c++"
+export AR="$SDK/bin/llvm-ar"
+export HOST_CC=gcc
+export HOST_CXX=g++
+export CBINDGEN
+export RUSTC="$SDK/bin/plan9-rustc"
+export CARGO="$RUST/bin/cargo"
+ac_add_options --with-libclang-path="$LIBCLANG"

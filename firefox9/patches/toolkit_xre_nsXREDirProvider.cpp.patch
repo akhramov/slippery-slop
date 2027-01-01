@@ -1,0 +1,29 @@
+--- a/toolkit/xre/nsXREDirProvider.cpp
++++ b/toolkit/xre/nsXREDirProvider.cpp
+@@ -101,7 +101,7 @@
+ constinit nsCOMPtr<nsIFile> gDataDirProfileLocal{};
+ constinit nsCOMPtr<nsIFile> gDataDirProfile{};
+ 
+-#if defined(MOZ_WIDGET_GTK)
++#if defined(MOZ_WIDGET_GTK) || defined(MOZ_WIDGET_PLAN9)
+ nsXREDirProvider::legacyOrXDGHomeTelemetry gXdgTelemetry =
+     nsXREDirProvider::legacyOrXDGHomeTelemetry::empty;
+ #endif  // defined(MOZ_WIDGET_GTK)
+@@ -251,7 +251,7 @@
+       rv = tmp;
+     }
+ 
+-#if defined(MOZ_WIDGET_GTK)
++#if defined(MOZ_WIDGET_GTK) || defined(MOZ_WIDGET_PLAN9)
+     switch (gXdgTelemetry) {
+       case legacyOrXDGHomeTelemetry::legacyExists:
+         mozilla::glean::profiles::creation_place.Get("legacy_existing"_ns)
+@@ -1306,7 +1306,7 @@
+   return NS_OK;
+ }
+ 
+-#if defined(MOZ_WIDGET_GTK)
++#if defined(MOZ_WIDGET_GTK) || defined(MOZ_WIDGET_PLAN9)
+ /*
+  * Return whether MOZ_LEGACY_HOME == 1, via environment or at build time
+  */

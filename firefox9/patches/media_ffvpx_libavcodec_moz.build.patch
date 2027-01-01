@@ -1,0 +1,32 @@
+--- a/media/ffvpx/libavcodec/moz.build
++++ b/media/ffvpx/libavcodec/moz.build
+@@ -51,7 +51,6 @@
+     'libopusenc.c',
+     'libvorbisdec.c',
+     'libvorbisenc.c',
+-    'log2_tab.c',
+     'mpeg4audio.c',
+     'mpeg4audio_sample_rates.c',
+     'mpegaudio.c',
+@@ -73,7 +72,6 @@
+     'pthread.c',
+     'pthread_frame.c',
+     'pthread_slice.c',
+-    'reverse.c',
+     'simple_idct.c',
+     'threadprogress.c',
+     'utils.c',
+@@ -189,6 +187,13 @@
+     'mozavutil',
+ ]
+ 
++if not CONFIG['MOZ_PLAN9']:
++    # libavutil has them too, and there both are in one program.
++    SOURCES += [
++        'log2_tab.c',
++        'reverse.c',
++    ]
++
+ if CONFIG['OS_TARGET'] != 'WINNT':
+     OS_LIBS += ['m']
+ 

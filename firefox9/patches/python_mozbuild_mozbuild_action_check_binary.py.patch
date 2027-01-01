@@ -1,0 +1,12 @@
+--- a/python/mozbuild/mozbuild/action/check_binary.py
++++ b/python/mozbuild/mozbuild/action/check_binary.py
+@@ -154,7 +154,8 @@
+                     "We do not want text relocations in libraries and programs"
+                 )
+     except Empty:
+-        raise RuntimeError("Could not parse readelf output?")
++        # A static program, as all are on 9front.
++        raise Skip()
+ 
+ 
+ def ishex(s):

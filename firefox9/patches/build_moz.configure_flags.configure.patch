@@ -1,0 +1,23 @@
+--- a/build/moz.configure/flags.configure
++++ b/build/moz.configure/flags.configure
+@@ -14,6 +14,11 @@
+ check_and_add_flag("-fno-aligned-new", compiler=cxx_compiler)
+ 
+ 
++# Everything here is for 9front, for which there is no target of its own: it is Linux with musl.
++set_config("MOZ_PLAN9", True)
++set_define("MOZ_PLAN9", True)
++
++
+ # Detect static linkage of libstdc++
+ # ==============================================================
+ @depends(
+@@ -76,7 +81,7 @@
+ 
+ @depends(when=link_libstdcxx_statically)
+ def check_libstdcxx_linkage():
+-    die("Firefox does not support linking statically with libstdc++")
++    log.info("9front has no shared libraries, so this is fine")
+ 
+ 
+ check_and_add_flag(

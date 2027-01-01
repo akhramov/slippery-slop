@@ -1,0 +1,62 @@
+--- a/js/src/wasm/WasmIonCompile.cpp
++++ b/js/src/wasm/WasmIonCompile.cpp
+@@ -1487,7 +1487,8 @@
+   // If the bounds checking strategy requires it, load the bounds check limit
+   // from the instance.
+   MWasmLoadInstance* maybeLoadBoundsCheckLimit(uint32_t memoryIndex,
+-                                               MIRType type) {
++                                               MIRType type,
++                                               uint32_t byteSize = 1) {
+     MOZ_ASSERT(type == MIRType::Int32 || type == MIRType::Int64);
+     if (codeMeta().hugeMemoryEnabled(memoryIndex)) {
+       return nullptr;
+@@ -1498,7 +1499,21 @@
+             : (Instance::offsetInData(
+                   codeMeta().offsetOfMemoryInstanceData(memoryIndex) +
+                   offsetof(MemoryInstanceData, boundsCheckLimit)));
++#ifdef MOZ_PLAN9
++    // Exact limits, which change when the memory grows.
++    if (byteSize != 1) {
++      size_t limit = byteSize == 2   ? offsetof(MemoryInstanceData, boundsCheckLimit16)
++                     : byteSize == 4 ? offsetof(MemoryInstanceData, boundsCheckLimit32)
++                     : byteSize == 8 ? offsetof(MemoryInstanceData, boundsCheckLimit64)
++                                     : offsetof(MemoryInstanceData, boundsCheckLimit128);
++      MOZ_RELEASE_ASSERT(byteSize <= 16);
++      offset = Instance::offsetInData(
++          codeMeta().offsetOfMemoryInstanceData(memoryIndex) + limit);
++    }
++    AliasSet aliases = false
++#else
+     AliasSet aliases = !codeMeta().memories[memoryIndex].canMovingGrow()
++#endif
+                            ? AliasSet::None()
+                            : AliasSet::Load(AliasSet::WasmHeapMeta);
+     auto* load = MWasmLoadInstance::New(alloc(), instancePointer_, offset, type,
+@@ -1600,7 +1615,7 @@
+     }
+   }
+ 
+-  MWasmLoadInstance* needBoundsCheck(uint32_t memoryIndex) {
++  MWasmLoadInstance* needBoundsCheck(uint32_t memoryIndex, uint32_t byteSize) {
+     MOZ_RELEASE_ASSERT(codeMeta().memories[memoryIndex].pageSize() ==
+                        PageSize::Standard);
+ #ifdef JS_64BIT
+@@ -1627,7 +1642,8 @@
+     return maybeLoadBoundsCheckLimit(memoryIndex,
+                                      mem32LimitIs64Bits || isMem64(memoryIndex)
+                                          ? MIRType::Int64
+-                                         : MIRType::Int32);
++                                         : MIRType::Int32,
++                                     byteSize);
+   }
+ 
+   void performBoundsCheck(uint32_t memoryIndex, MDefinition** base,
+@@ -1704,7 +1720,7 @@
+     // Emit the bounds check if necessary; it traps if it fails.  This may
+     // update *base.
+     MWasmLoadInstance* boundsCheckLimit =
+-        needBoundsCheck(access->memoryIndex());
++        needBoundsCheck(access->memoryIndex(), access->byteSize());
+     if (boundsCheckLimit) {
+       performBoundsCheck(access->memoryIndex(), base, boundsCheckLimit);
+     }

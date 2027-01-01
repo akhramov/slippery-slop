@@ -1,0 +1,15 @@
+--- a/js/src/wasm/WasmMemory.cpp
++++ b/js/src/wasm/WasmMemory.cpp
+@@ -317,7 +317,12 @@
+   MOZ_ASSERT(sz == PageSize::Standard);
+ #endif
+ 
++#ifdef MOZ_PLAN9
++  // Nothing faults there, as 9front has no way to protect pages.
++  uint64_t guardLimit = 0;
++#else
+   uint64_t guardLimit = sz == PageSize::Standard ? OffsetGuardLimit : 0;
++#endif
+ #ifdef WASM_SUPPORTS_HUGE_MEMORY
+   return hugeMemory ? HugeOffsetGuardLimit : guardLimit;
+ #else

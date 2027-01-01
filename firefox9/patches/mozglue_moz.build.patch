@@ -1,0 +1,12 @@
+--- a/mozglue/moz.build
++++ b/mozglue/moz.build
+@@ -11,7 +11,8 @@
+ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "android":
+     DIRS += ["android"]
+ 
+-if CONFIG["OS_ARCH"] == "Linux" and not CONFIG["FUZZING_SNAPSHOT"]:
++# The interposers look for the real functions with dlsym, which a static program does not have.
++if CONFIG["OS_ARCH"] == "Linux" and not CONFIG["FUZZING_SNAPSHOT"] and not CONFIG["MOZ_PLAN9"]:
+     DIRS += ["interposers"]
+ 
+ DIRS += [

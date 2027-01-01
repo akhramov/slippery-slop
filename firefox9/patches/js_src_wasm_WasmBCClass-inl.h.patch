@@ -1,0 +1,12 @@
+--- a/js/src/wasm/WasmBCClass-inl.h
++++ b/js/src/wasm/WasmBCClass-inl.h
+@@ -75,6 +75,9 @@
+ #ifdef ENABLE_WASM_CUSTOM_PAGE_SIZES
+   hasCustomPageSize =
+       codeMeta_.memories[memoryIndex].pageSize() != PageSize::Standard;
++#  ifdef MOZ_PLAN9
++  hasCustomPageSize = true;  // The checks are as exact as for those.
++#  endif
+ #endif
+ 
+   if (memoryIndex == 0 && !hasCustomPageSize) {

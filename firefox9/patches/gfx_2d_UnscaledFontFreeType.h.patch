@@ -1,0 +1,11 @@
+--- a/gfx/2d/UnscaledFontFreeType.h
++++ b/gfx/2d/UnscaledFontFreeType.h
+@@ -48,7 +48,7 @@
+ 
+   RefPtr<SharedFTFace> InitFace();
+ 
+-#ifdef MOZ_WIDGET_ANDROID
++#if defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_PLAN9)
+   static bool ValidateFontDescriptor(const uint8_t* aName, size_t aNameLength,
+                                      std::string& aResultName,
+                                      uint32_t& aIndex);

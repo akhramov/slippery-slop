@@ -1,0 +1,14 @@
+--- a/dom/events/ShortcutKeyDefinitions.cpp
++++ b/dom/events/ShortcutKeyDefinitions.cpp
+@@ -4,6 +4,11 @@
+ 
+ #include "ShortcutKeys.h"
+ 
++#ifdef MOZ_WIDGET_PLAN9
++// Of the tables below use the one for Windows, rather than that for Emacs.
++#  define XP_WIN
++#endif
++
+ #if !defined(XP_WIN) && !defined(MOZ_WIDGET_COCOA) && \
+     !defined(MOZ_WIDGET_GTK) && !defined(MOZ_WIDGET_ANDROID)
+ #  define USE_EMACS_KEY_BINDINGS

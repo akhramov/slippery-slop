@@ -1,0 +1,15 @@
+--- a/ipc/moz.build
++++ b/ipc/moz.build
+@@ -2,8 +2,11 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
++if not CONFIG["MOZ_PLAN9"]:
++    # The helper processes run the browser's program, as linking is static.
++    DIRS += ["app"]
++
+ DIRS += [
+-    "app",
+     "chromium",
+     "glue",
+     "ipdl",

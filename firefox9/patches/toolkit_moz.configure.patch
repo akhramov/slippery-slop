@@ -1,0 +1,41 @@
+--- a/toolkit/moz.configure
++++ b/toolkit/moz.configure
+@@ -241,7 +241,10 @@
+ @depends(target)
+ def midir_linux_support(target):
+     return (
+-        target.kernel == "Linux" and target.os != "Android" and target.cpu != "riscv64"
++        target.kernel == "Linux"
++        and target.os != "Android"
++        and target.cpu != "riscv64"
++        and not target.raw_os.endswith("musl")
+     )
+ 
+ 
+@@ -529,6 +532,8 @@
+         return ("cairo-uikit",)
+     elif target.os == "Android":
+         return ("cairo-android",)
++    elif target.raw_os.endswith("musl"):
++        return ("cairo-plan9",)
+     else:
+         # cairo-gtk3 - X11 backend with optional Wayland backend (auto detected)
+         # cairo-gtk3-wayland - Wayland backend with optional X11 backend (auto detected)
+@@ -729,7 +734,7 @@
+ # ==============================================================
+ @depends(toolkit)
+ def pdf_printing(toolkit):
+-    if toolkit in ("windows", "gtk", "android"):
++    if toolkit in ("windows", "gtk", "android", "plan9"):
+         return True
+ 
+ 
+@@ -1307,7 +1312,7 @@
+ # ==============================================================
+ @depends(target)
+ def tree_freetype(target):
+-    if target.os == "Android":
++    if target.os == "Android" or target.raw_os.endswith("musl"):
+         return True
+ 
+ 

@@ -1,0 +1,66 @@
+--- a/gfx/thebes/gfxFT2FontList.cpp
++++ b/gfx/thebes/gfxFT2FontList.cpp
+@@ -7,7 +7,9 @@
+ #include "mozilla/MemoryReporting.h"
+ 
+ #include "mozilla/dom/ContentChild.h"
+-#include "gfxAndroidPlatform.h"
++#ifdef MOZ_WIDGET_ANDROID
++#  include "gfxAndroidPlatform.h"
++#endif
+ #include "mozilla/Omnijar.h"
+ #include "mozilla/UniquePtr.h"
+ #include "mozilla/UniquePtrExtensions.h"
+@@ -15,8 +17,12 @@
+ 
+ #include "nsXULAppAPI.h"
+ #include <dirent.h>
+-#include <android/log.h>
+-#define ALOG(args...) __android_log_print(ANDROID_LOG_INFO, "Gecko", ##args)
++#ifdef MOZ_WIDGET_ANDROID
++#  include <android/log.h>
++#  define ALOG(args...) __android_log_print(ANDROID_LOG_INFO, "Gecko", ##args)
++#else
++#  define ALOG(args...) printf_stderr(args)
++#endif
+ 
+ #include "ft2build.h"
+ #include FT_FREETYPE_H
+@@ -1252,6 +1258,9 @@
+       "res/fonts/*.ttf$",
+   };
+   RefPtr<nsZipArchive> reader = Omnijar::GetReader(Omnijar::Type::GRE);
++  if (!reader) {
++    return;  // not packed
++  }
+   for (unsigned i = 0; i < std::size(sJarSearchPaths); i++) {
+     nsZipFind* find;
+     if (NS_SUCCEEDED(reader->FindInit(sJarSearchPaths[i], &find))) {
+@@ -1600,6 +1609,8 @@
+   }
+ 
+   if (!useSystemFontAPI)
++#else
++  constexpr auto androidFontsRoot = "/lib/font/ttf"_ns;
+ #endif
+   {
+     FindFontsInDir(androidFontsRoot, mFontNameCache.get());
+@@ -1620,7 +1631,7 @@
+       do_GetService(NS_DIRECTORY_SERVICE_CONTRACTID);
+   if (dirSvc) {
+     nsCOMPtr<nsIFile> appDir;
+-    nsresult rv = dirSvc->Get(NS_XPCOM_CURRENT_PROCESS_DIR, NS_GET_IID(nsIFile),
++    nsresult rv = dirSvc->Get(NS_GRE_DIR, NS_GET_IID(nsIFile),
+                               getter_AddRefs(appDir));
+     if (NS_SUCCEEDED(rv)) {
+       appDir->AppendNative("fonts"_ns);
+@@ -1932,6 +1943,9 @@
+     ff = FindFamily(aFontVisibilityProvider, "Droid Sans"_ns);
+   }
+ #endif
++#if defined(MOZ_WIDGET_PLAN9)
++  ff = FindFamily(aFontVisibilityProvider, "DejaVu Sans"_ns);
++#endif
+   /* TODO: what about Qt or other platforms that may use this? */
+   return ff;
+ }

@@ -1,0 +1,40 @@
+--- a/toolkit/library/moz.build
++++ b/toolkit/library/moz.build
+@@ -158,6 +158,13 @@
+     "sqlite",
+ ]
+ 
++if CONFIG["MOZ_PLAN9"]:
++    # Linked in, as there is nothing like dlopen.
++    USE_LIBS += [
++        "mozavcodec",
++        "mozavutil",
++    ]
++
+ if not CONFIG["USE_LIBZ_RS"]:
+     USE_LIBS += [
+         "zlib",
+@@ -409,9 +416,20 @@
+             CONFIG["DLL_PREFIX"],
+             CONFIG["DLL_SUFFIX"].lstrip(".").replace(".", "_"),
+         )
+-    GeneratedFile(
+-        "buildid.cpp", script="gen_buildid.py", inputs=["!build/%s.list" % libxul_list]
+-    )
++    if CONFIG["MOZ_PLAN9"]:
++        # Without libxul there is no such list, so this is made in every build.
++        GeneratedFile(
++            "buildid.cpp",
++            script="gen_buildid.py",
++            entry_point="static_program",
++            inputs=["!/buildid.h"],
++        )
++    else:
++        GeneratedFile(
++            "buildid.cpp",
++            script="gen_buildid.py",
++            inputs=["!build/%s.list" % libxul_list],
++        )
+ 
+     EXPORTS += [
+         "buildid_section.h",

@@ -1,0 +1,11 @@
+--- a/security/nss/lib/nss/nss.gyp
++++ b/security/nss/lib/nss/nss.gyp
+@@ -28,7 +28,7 @@
+         'nss_static',
+         '<(DEPTH)/lib/certhigh/certhigh.gyp:certhi',
+         '<(DEPTH)/lib/cryptohi/cryptohi.gyp:cryptohi',
+-        '<(DEPTH)/lib/pk11wrap/pk11wrap.gyp:pk11wrap',
++        '<(DEPTH)/lib/pk11wrap/pk11wrap.gyp:pk11wrap_static',
+         '<(DEPTH)/lib/certdb/certdb.gyp:certdb',
+         '<(DEPTH)/lib/pki/pki.gyp:nsspki',
+         '<(DEPTH)/lib/dev/dev.gyp:nssdev',

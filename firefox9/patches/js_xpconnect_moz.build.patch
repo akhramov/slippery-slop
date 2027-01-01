@@ -1,0 +1,10 @@
+--- a/js/xpconnect/moz.build
++++ b/js/xpconnect/moz.build
+@@ -6,5 +6,6 @@
+     BUG_COMPONENT = ("Core", "XPConnect")
+ 
+ DIRS += ["public", "idl", "wrappers", "loader", "src"]
+-DIRS += ["shell"]
++if not CONFIG["MOZ_PLAN9"]:
++    DIRS += ["shell"]
+ TEST_DIRS += ["tests"]

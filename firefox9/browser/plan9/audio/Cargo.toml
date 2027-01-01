@@ -1,0 +1,8 @@
+[package]
+name = "cubeb-plan9"
+version = "0.1.0"
+license = "MPL-2.0"
+edition = "2021"
+
+[dependencies]
+cubeb-backend = { version = "0.32", features = ["gecko-in-tree"] }

@@ -1,6 +1,14 @@
 load(":static.bzl", "lean_runtime")
 
-lean_runtime(
+# What compiled Lean code needs: from the toolchain, or from source for processors that Lean is not
+# released for.
+alias(
     name = "runtime",
+    actual = select({
+        "@platforms//cpu:armv7": "@lean4_source//:runtime",
+        "//conditions:default": ":toolchain_runtime",
+    }),
     visibility = ["//visibility:public"],
 )
+
+lean_runtime(name = "toolchain_runtime")

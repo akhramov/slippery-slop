@@ -1,0 +1,149 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+load("@rules_lean4//lean:defs.bzl", "lean_library", "lean_proof_test")
+load("//tools/lean:core.bzl", "for_platform")
+load("//tools/lean:static.bzl", "lean_c")
+
+package(default_visibility = ["//visibility:private"])
+
+# Modules and what they import.
+MODULES = {
+    "Install": [],
+    "Kobold/Bytes": [],
+    "Kobold/Catalogue": [
+        ":Kobold/Convert",
+        ":Kobold/Os",
+    ],
+    "Kobold/Compress": [":Kobold/Bytes"],
+    "Kobold/Convert": [
+        ":Kobold/Css",
+        ":Kobold/Epub",
+        ":Kobold/Kf8",
+        ":Kobold/PdfBook",
+    ],
+    "Kobold/Css": [],
+    "Kobold/Deflate": [":Kobold/Bytes"],
+    "Kobold/Entities": [],
+    "Kobold/Epub": [
+        ":Kobold/Html",
+        ":Kobold/Mobi",
+        ":Kobold/Zip",
+    ],
+    "Kobold/Glyphs": [
+        ":Kobold/Entities",
+        ":Kobold/Pdf",
+    ],
+    "Kobold/Html": [
+        ":Kobold/Bytes",
+        ":Kobold/Entities",
+    ],
+    "Kobold/Index": [":Kobold/Mobi"],
+    "Kobold/Kf8": [":Kobold/Index"],
+    "Kobold/Mobi": [
+        ":Kobold/Compress",
+        ":Kobold/Deflate",
+        ":Kobold/Entities",
+    ],
+    "Kobold/Os": [":Kobold/Bytes"],
+    "Kobold/Pdf": [":Kobold/Deflate"],
+    "Kobold/PdfBook": [
+        ":Kobold/Epub",
+        ":Kobold/Reflow",
+    ],
+    "Kobold/Reflow": [":Kobold/Glyphs"],
+    "Kobold/Server": [":Kobold/Catalogue"],
+    "Kobold/Zip": [":Kobold/Deflate"],
+    "Main": [":Kobold/Server"],
+    "Tests": [":Kobold/Server"],
+}
+
+[
+    lean_library(
+        name = name,
+        src = name + ".lean",
+        module = name.replace("/", "."),
+        deps = deps,
+    )
+    for name, deps in MODULES.items()
+]
+
+# Checks every declaration again with Lean's kernel, and that none rests on `sorry` or an axiom
+# other than Lean's own.
+lean_proof_test(
+    name = "proofs",
+    size = "medium",
+    deps = [name for name in MODULES if name.startswith("Kobold/")],
+)
+
+COPTS = [
+    "-O2",
+    "-w",
+    "-fno-stack-protector",
+    "-ffunction-sections",
+    "-fdata-sections",
+]
+
+LINKOPTS = [
+    "-static",
+    "-no-pie",
+    "-s",
+    "-Wl,--gc-sections",
+]
+
+lean_c(
+    name = "main_c",
+    module = ":Main",
+)
+
+cc_binary(
+    name = "kobold",
+    srcs = [":main_c"],
+    copts = COPTS,
+    linkopts = LINKOPTS,
+    visibility = ["//visibility:public"],
+    deps = ["//tools/lean:runtime"],
+)
+
+# The same for the reader's processor.
+for_platform(
+    name = "kobold_for_kobo",
+    platform = "@llvm//platforms:linux_armv7_musl",
+    program = ":kobold",
+)
+
+# Puts that on a reader that is connected, with the buttons for its menu.
+lean_c(
+    name = "install_c",
+    module = ":Install",
+)
+
+cc_binary(
+    name = "install",
+    srcs = [":install_c"],
+    args = [
+        "$(rootpath :kobold_for_kobo)",
+        "$(rootpath nickelmenu)",
+    ],
+    copts = COPTS,
+    data = [
+        "nickelmenu",
+        ":kobold_for_kobo",
+    ],
+    linkopts = LINKOPTS,
+    deps = ["//tools/lean:runtime"],
+)
+
+lean_c(
+    name = "tests_c",
+    module = ":Tests",
+)
+
+cc_test(
+    name = "tests",
+    size = "small",
+    srcs = [":tests_c"],
+    copts = COPTS,
+    linkopts = LINKOPTS,
+    linkstatic = True,
+    deps = ["//tools/lean:runtime"],
+)

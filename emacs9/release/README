@@ -17,6 +17,9 @@ which Esc is Meta:
 
 	vt -x emacs -nw
 
+Packages come over HTTPS, but 9front does not check certificates: whoever
+controls the network can change them on their way.
+
 It is an experiment. It has only been tried in QEMU.
 
 Emacs, and what was changed in it, is under the GNU General Public License,

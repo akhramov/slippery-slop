@@ -18,10 +18,20 @@ It is an experiment that has only been tried in QEMU.
 | In `vt -x`, with `-nw` | Works, with 8 colours |
 | Clipboard | It is rio's snarf |
 | Frames | All are in the one window of rio, each over the others: `C-x 5 o` goes to the next |
-| Missing | TLS, pictures but XBM, PBM and XPM, native compilation, tree-sitter, subprocesses on a pseudo-terminal, Haiku's dialogs for files and fonts, for which Emacs asks in the minibuffer, and shaping, so that Indic scripts and joined Arabic are not right |
+| HTTPS, packages from ELPA and MELPA | Work, but **nobody checks the certificates**: see below |
+| Missing | Native modules, pictures but XBM, PBM and XPM, native compilation, tree-sitter, subprocesses on a pseudo-terminal, Haiku's dialogs for files and fonts, for which Emacs asks in the minibuffer, and shaping, so that Indic scripts and joined Arabic are not right |
 
 Alt is Meta in the window. 9front's compose key is Alt too, and still works when it is tapped rather than
 held. In `vt`, Meta is Esc.
+
+TLS comes from 9front's `tlsclient`, which encrypts but does not check who is at the other end, like all of
+9front. Whoever controls the network can thus change a package on its way, and packages are programs.
+Packages from GNU's archives are also signed, but Emacs only checks that with GnuPG, which 9front does not
+have.
+
+9front's git is another program than Linux's, in the folder `/bin/git`, so Magit and `vc-git` do not work.
+Packages that run shell commands often want a Unix shell, while the shell here is `rc`.
+`(setq shell-file-name "/bin/ape/sh")` may help them.
 
 More fonts, as `.ttf` or `.otf`, go to `$home/lib/font/emacs`.
 

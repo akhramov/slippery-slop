@@ -11,6 +11,10 @@
   `(let ((got (condition-case e (cons ,form nil) (error (cons nil e)))))
      (message "%s %s: %S" (if (car got) "PASS" "FAIL") ,name (or (cdr got) (car got)))))
 
+(defmacro should-fail (form)
+  "The error of FORM."
+  `(condition-case e (progn ,form nil) (error e)))
+
 (defun wait-until (f)
   "Call F until it gives something, for at most ten seconds."
   (let (it)
@@ -58,6 +62,32 @@
                                                   :filter (lambda (_ x) (setq got x)))
                             "abc")
        (wait-until (lambda () (equal got "ABC")))))
+;; The server says back what it gets.  Its key and certificate are made here.
+(try "TLS"
+     (let ((got ""))
+       (shell-command (concat "cd /tmp; auth/rsagen -t 'service=tls owner=*' >key && "
+                              "auth/rsa2x509 'C=NO CN=localhost' key | auth/pemencode CERTIFICATE >cert && "
+                              "cat key >/mnt/factotum/ctl"))
+       (start-process "tls" nil "aux/listen1" "-t" "tcp!*!4443" "/bin/tlssrv" "-c" "/tmp/cert" "/bin/cat")
+       (sleep-for 1)
+       (let ((c (open-network-stream "c" nil "127.0.0.1" 4443 :type 'tls)))
+         (set-process-filter c (lambda (_ x) (setq got (concat got x))))
+         (process-send-string c "secret\n")
+         (wait-until (lambda () (equal got "secret\n"))))))
+(try "https for packages" (progn (require 'package)
+                                 (seq-every-p (lambda (a) (string-prefix-p "https:" (cdr a))) package-archives)))
+;; /bin/git is a folder of programs.
+(try "folder is no program" (and (file-directory-p "/bin/git")
+                                 (not (executable-find "git"))
+                                 (eq 'file-missing (car (should-fail (call-process "git"))))))
+(try "threads" (equal 42 (thread-join (make-thread (lambda () 42)))))
+(try "emacsclient"
+     (progn (require 'server)
+            (server-start)
+            (let* ((out "") (p (make-process :name "e" :command '("/sys/lib/emacs9/bin/emacsclient" "-e" "(* 6 7)")
+                                             :filter (lambda (_ x) (setq out (concat out x))))))
+              (wait-until (lambda () (not (process-live-p p))))
+              (string-match "^42$" out))))
 (try "compile Lisp" (progn (write-region "(defun foo (x) (* x 2))" nil "/tmp/f.el")
                            (byte-compile-file "/tmp/f.el")
                            (load "/tmp/f.elc")

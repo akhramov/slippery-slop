@@ -54,6 +54,8 @@ WINDOW = [
     ("move 130 60", None),
     ("press 0", "parentheses nil"),
     ("until parentheses", None),
+    ("key f10", "text from 0"),
+    ("until text from", None),
     ("key ctrl-x", None),
     ("key ctrl-f", None),
     ("wait 0.5", None),

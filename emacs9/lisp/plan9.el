@@ -54,6 +54,34 @@
       use-file-dialog nil)
 (fmakunbound 'x-select-font)
 
+;; The size of the window is rio's business: without a menu bar there is more
+;; room for text, not a smaller window.
+(setq frame-inhibit-implied-resize t)
+
+;; Programs only share local sockets with those that they have started, but
+;; emacsclient may be started by anything.
+(setq-default server-use-tcp t)
+
+(defun plan9-open-tls-stream (name buffer host port)
+  "Open a TLS connection with 9front's tlsclient(8).
+NAME, BUFFER, HOST and PORT are as for `open-network-stream'.
+Like all of 9front, this does not check whose certificate it is."
+  (unless (string-match-p "\\`[[:alnum:].:_-]+\\'" host)
+    (error "Not the name of a host: %s" host))
+  (make-process :name name :buffer buffer :noquery t
+                :connection-type 'pipe :coding 'binary
+                :command (list "rc" "-c" "exec tlsclient -n $1 tcp!$1!$2 >[2]/dev/null"
+                               host (format "%s" port))))
+
+;; For a program without GnuTLS Emacs has this function, which wants
+;; GnuTLS' own program.
+(advice-add 'open-tls-stream :override #'plan9-open-tls-stream)
+
+;; These are only https if there is GnuTLS.
+(with-eval-after-load 'package
+  (dolist (archive package-archives)
+    (setcdr archive (replace-regexp-in-string "\\`http:" "https:" (cdr archive)))))
+
 (defun plan9-set-up ()
   "Find out what is only known when Emacs runs."
   (setq shell-file-name "/bin/rc"

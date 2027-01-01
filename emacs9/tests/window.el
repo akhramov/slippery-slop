@@ -30,6 +30,8 @@
 (on f7 (say "loop") (condition-case nil (while t) (quit (say "stopped"))))
 (on f8 (shell-command "echo -n from rio >/dev/snarf") (yank) (say "yanked"))
 (on f9 (say "place %d %d" (line-number-at-pos) (line-number-at-pos (window-start))))
+(on f10 (menu-bar-mode -1) (tool-bar-mode -1)
+    (run-with-timer 1 nil (lambda () (say "text from %d" (nth 1 (window-pixel-edges (frame-root-window)))))))
 (add-hook 'show-paren-mode-hook (lambda () (say "parentheses %s" show-paren-mode)))
 (say "ready %s" window-system)
 

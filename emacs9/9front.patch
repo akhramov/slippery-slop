@@ -28,6 +28,18 @@
  ## FIXME?  In the cases below where we unconditionally set
  ## LIBS_TERMCAP="-lncurses", this overrides LIBS_TERMCAP = -ltinfo,
  ## if that was found above to have tputs.
+--- a/lib-src/emacsclient.c
++++ b/lib-src/emacsclient.c
+@@ -55,7 +55,8 @@
+ # include <sys/socket.h>
+ # include <sys/un.h>
+ 
+-# define SOCKETS_IN_FILE_SYSTEM
++/* On Plan 9 programs that do not know each other talk over TCP:
++   SOCKETS_IN_FILE_SYSTEM stays undefined.  */
+ 
+ # define INVALID_SOCKET (-1)
+ # define HSOCKET int
 --- a/lisp/loadup.el
 +++ b/lisp/loadup.el
 @@ -639,7 +639,7 @@
@@ -62,6 +74,30 @@
      {
        Vinitial_window_system = Qhaiku;
        return;
+--- a/src/haikufns.c
++++ b/src/haikufns.c
+@@ -144,7 +144,9 @@
+     {
+       /* As long as tool_bar_resized is false, effectively try to change
+ 	 F's native height.  */
+-      if (NILP (fullscreen) || EQ (fullscreen, Qfullwidth))
++      /* On Plan 9 the size is rio's business once the frame is there.  */
++      if (!f->after_make_frame
++	  && (NILP (fullscreen) || EQ (fullscreen, Qfullwidth)))
+ 	adjust_frame_size (f, FRAME_TEXT_WIDTH (f), FRAME_TEXT_HEIGHT (f),
+ 			   1, false, Qtool_bar_lines);
+       else
+@@ -208,7 +210,9 @@
+ 
+       /* As long as tab_bar_resized is false, effectively try to change
+ 	 F's native height.  */
+-      if (NILP (fullscreen) || EQ (fullscreen, Qfullwidth))
++      /* On Plan 9 the size is rio's business once the frame is there.  */
++      if (!f->after_make_frame
++	  && (NILP (fullscreen) || EQ (fullscreen, Qfullwidth)))
+ 	adjust_frame_size (f, FRAME_TEXT_WIDTH (f), FRAME_TEXT_HEIGHT (f),
+ 			   1, false, Qtab_bar_lines);
+       else
 --- a/src/haikuterm.c
 +++ b/src/haikuterm.c
 @@ -3261,6 +3261,11 @@
@@ -76,3 +112,19 @@
        haiku_read (&type, buf, b_size);
  
        switch (type)
+--- a/src/lread.c
++++ b/src/lread.c
+@@ -1919,7 +1919,12 @@
+ 			 == 0)
+ 		  {
+ 		    if (file_directory_p (encoded_fn))
+-		      last_errno = EISDIR;
++		      {
++			/* On Plan 9, /bin has folders of programs.  That
++			   there is one of this name does not matter.  */
++			if (XFIXNAT (predicate) != X_OK)
++			  last_errno = EISDIR;
++		      }
+ 		    else if (errno == ENOENT || errno == ENOTDIR)
+ 		      fd = 1;
+ 		    else

@@ -39,6 +39,9 @@ def _preprocessed_runtime_impl(ctx):
     args = ctx.actions.args()
     args.add_all(["-E", "-P", "-x", "c", "-std=gnu11", "-nostdinc", "-DNDEBUG"])
 
+    # Forcing it makes big functions much bigger, and LeetCode gives up on compiling them.
+    args.add("-Dalways_inline=")
+
     # What lean.h asks of the headers that are left out.
     args.add_all([
         "-DFLT_EVAL_METHOD=0",

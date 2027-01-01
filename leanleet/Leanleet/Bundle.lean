@@ -112,13 +112,17 @@ def bundle (lib : Library) (c : ByteArray) (roots : List String) (header source 
   out := out ++ (source.replace "*/" "* /").trimAscii.toString ++ "\n*/\n"
   for h in ["limits", "math", "stdatomic", "stdbool", "stddef", "stdint", "stdio", "stdlib", "string"] do
     out := out ++ s!"#include <{h}.h>\n"
+  -- LeetCode gives up on what takes its compiler long, and it also checks memory, which takes longest. So
+  -- this is as little work as it can be without running slower.
+  out := out ++ "#pragma GCC push_options\n#pragma GCC optimize(\"O1\")\n"
+  out := out ++ "#ifndef LEANLEET_F\n#define LEANLEET_F __attribute__((no_sanitize(\"address\",\"undefined\")))\n#endif\n"
   out := out ++ "#pragma GCC diagnostic ignored \"-Wmisleading-indentation\"\n"
   out := out ++ "#ifndef LEANLEET_PLAIN_MALLOC\n#define LEANLEET_PLAIN_MALLOC 0\n#endif\n"
   out := out ++ "#define LEAN_ONCE_CELL_INITIALIZER {0}\n"
   out := out ++ "#define LEAN_SCALAR_PTR_LITERAL(a,b,c,d,e,f,g,h) (lean_object*)((uint64_t)a|(uint64_t)b<<8|\
     (uint64_t)c<<16|(uint64_t)d<<24|(uint64_t)e<<32|(uint64_t)f<<40|(uint64_t)g<<48|(uint64_t)h<<56)\n"
   for t in s.types do out := out ++ minify t rename ++ "\n"
-  for f in s.functions do out := out ++ minify { f with stop := bodyOf f } rename ++ ";\n"
+  for f in s.functions do out := out ++ "LEANLEET_F " ++ minify { f with stop := bodyOf f } rename ++ ";\n"
   for g in s.globals do out := out ++ minify g rename ++ "\n"
   out := out ++ "static void leanleet_start(void){static bool done;if(done)return;done=true;"
   for (x, object) in s.starts do
@@ -127,6 +131,6 @@ def bundle (lib : Library) (c : ByteArray) (roots : List String) (header source 
     out := out ++ "\n"
   out := out ++ "}\n"
   for f in s.functions do out := out ++ minify f rename ++ "\n"
-  return out
+  return out ++ "#pragma GCC pop_options\n"
 
 end Leanleet

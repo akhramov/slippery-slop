@@ -32,6 +32,7 @@ MODULES = {
         name = name,
         src = name + ".lean",
         module = name.replace("/", "."),
+        visibility = ["//leanleet/wasm:__pkg__"],
         deps = deps,
     )
     for name, deps in MODULES.items()
@@ -78,6 +79,16 @@ leanleet_library(
         "@lean4_source//:core_c",
     ],
     visibility = ["//visibility:public"],
+)
+
+# What the extension adds to LeetCode's page, wherever Lean runs.
+filegroup(
+    name = "extension_page",
+    srcs = [
+        "extension/bridge.js",
+        "extension/page.js",
+    ],
+    visibility = ["//leanleet/wasm:__pkg__"],
 )
 
 # The extension, which Firefox takes as a zip file.

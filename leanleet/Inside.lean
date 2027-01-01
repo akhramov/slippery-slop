@@ -2,10 +2,10 @@ import Leanleet.Inside
 
 open Leanleet
 
-/-- For trying it without a browser: LIBRARY MODULES, and then a request on each line. -/
+/-- For trying it without a browser: LIBRARY MODULES PROGRESS, and then a request on each line. -/
 def main : List String → IO UInt32
-  | [library, modules] => do
-    let s ← Inside.new library modules
+  | [library, modules, progress] => do
+    let s ← Inside.new library modules progress
     let stdin ← IO.getStdin
     repeat
       let line ← stdin.getLine

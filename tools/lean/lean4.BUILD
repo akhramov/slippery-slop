@@ -48,6 +48,77 @@ lean_core_c(
     visibility = ["//visibility:public"],
 )
 
+# The rest of Lean.
+lean_core_c(
+    name = "lean_c",
+    srcs = glob(
+        [
+            "src/Lean.lean",
+            "src/Lean/**/*.lean",
+            "src/Std.lean",
+            "src/Std/**/*.lean",
+        ],
+        exclude = [
+            "src/Std/Data/**/*.lean",
+            "src/Std/Internal/ForIn/**/*.lean",
+        ],
+    ),
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+# All of Lean, for browsers: with 64-bit memory, no threads, and its own big numbers and not GMP.
+cc_library(
+    name = "wasm",
+    srcs = [
+        ":core_c",
+        ":lean_c",
+    ] + glob(
+        [
+            "src/initialize/*.cpp",
+            "src/kernel/*.cpp",
+            "src/library/**/*.cpp",
+            "src/runtime/*.cpp",
+            "src/runtime/uv/*.cpp",
+            "src/util/*.cpp",
+        ],
+        exclude = ["src/runtime/mimalloc.cpp"],
+    ),
+    hdrs = [
+        ":headers",
+        "src/include/lean/lean_gmp.h",
+        "src/include/lean/lean_libuv.h",
+    ],
+    conlyopts = ["-Os"],
+    copts = [
+        "-w",
+        "-sMEMORY64=1",
+        "-fwasm-exceptions",
+    ],
+    cxxopts = [
+        "-O2",
+        "-std=c++20",
+        "-fexceptions",
+    ],
+    includes = [
+        "include",
+        "src",
+        "src/include",
+    ],
+    local_defines = [
+        "LEANLEET",
+        "LEAN_BUILD_TYPE=\\\"Release\\\"",
+        "LEAN_EMSCRIPTEN",
+        "LEAN_EXPORTING",
+        "_FILE_OFFSET_BITS=64",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:emscripten"],
+    textual_hdrs = glob(["src/**/*.h"]),
+    visibility = ["//visibility:public"],
+    deps = ["@libuv_source//:headers"],
+)
+
 # In one library, as its parts refer to each other in circles.
 cc_library(
     name = "runtime",

@@ -17,6 +17,9 @@ structure Inside where
   modules : NameMap ImportArtifacts
   /-- What has been imported last. It stays, as that takes longer than a small change does. -/
   imported : IO.Ref (Option (Array Name × Environment))
+  /-- Gets the line of what is being compiled. That is still there when Lean has run out of stack, which
+  nothing survives in a browser. -/
+  progress : System.FilePath
 
 /-- All modules under a directory. -/
 private def findModules (root : System.FilePath) : IO (NameMap ImportArtifacts) := do
@@ -31,10 +34,11 @@ private def findModules (root : System.FilePath) : IO (NameMap ImportArtifacts) 
       out := out.insert name (.ofArrays #[#[file], ir])
   return out
 
-def Inside.new (library modules : System.FilePath) : IO Inside := return {
+def Inside.new (library modules progress : System.FilePath) : IO Inside := return {
   library := ← readLibrary library
   modules := ← findModules modules
-  imported := ← IO.mkRef none }
+  imported := ← IO.mkRef none
+  progress }
 
 private def options : Options := Elab.async.set {} false
 
@@ -51,6 +55,19 @@ private def Inside.import (s : Inside) (imports : Array Name) : IO Environment :
   s.imported.set (some (imports, env))
   return env
 
+/-- Lean's `IO.processCommands`, but it tells where it is. -/
+private partial def Inside.process (s : Inside) (input : Parser.InputContext) (st : Frontend.State) :
+    IO Command.State := do
+  let rec go (st : Frontend.State) (messages : MessageLog) : IO Command.State := do
+    IO.FS.writeFile s.progress (toString (input.fileMap.toPosition st.parserState.pos).line)
+    let (done, st) ← (Frontend.processCommand.run { inputCtx := input }).run st
+    let c := st.commandState
+    let later := c.snapshotTasks.flatMap (·.get.getAll) |>.foldl (· ++ ·.diagnostics.msgLog) {}
+    let messages := messages ++ c.messages ++ later
+    if done then return { c with messages }
+    go { st with commandState := { c with messages := {}, snapshotTasks := #[] } } messages
+  go st {}
+
 def Inside.compile (s : Inside) (sig : Signature) (source : String) : IO Result := do
   let (text, last) := sig.input source
   let input := Parser.mkInputContext text "Solution.lean"
@@ -58,9 +75,10 @@ def Inside.compile (s : Inside) (sig : Signature) (source : String) : IO Result 
   let env ← try s.import ((headerToImports header).map (·.module))
     catch e => return Result.fail {} (toString e)
   let env := env.setMainModule `Solution
-  let st ← IO.processCommands input parser (Command.mkState env messages options)
+  let st ← s.process input
+    { commandState := Command.mkState env messages options, parserState := parser, cmdPos := parser.pos }
   let mut out := []
-  for m in st.commandState.messages.toList do
+  for m in st.messages.toList do
     let stop := m.endPos.getD { m.pos with column := m.pos.column + 1 }
     let severity := match m.severity with | .error => "error" | .warning => "warning" | _ => "information"
     -- Lean itself does this when it prints them as JSON.
@@ -71,11 +89,11 @@ def Inside.compile (s : Inside) (sig : Signature) (source : String) : IO Result 
   let r : Result := { messages := out.reverse }
   if r.hasError then return r
   let c ← Compiler.LCNF.emitC `Solution
-    |>.toIO' { fileName := "Solution.lean", fileMap := default } { env := st.commandState.env }
+    |>.toIO' { fileName := "Solution.lean", fileMap := default } { env := st.env }
   return r.finish s.library sig source c
 
 @[export leanleet_new]
-private def new (library modules : String) : IO Inside := Inside.new library modules
+private def new (library modules progress : String) : IO Inside := Inside.new library modules progress
 
 @[export leanleet_answer]
 private def answerText (s : Inside) (request : String) : IO String :=

@@ -16,6 +16,7 @@
   },
   "permissions": [],
   "background": {
+    "type": "module",
     "scripts": [
       "background.js"
     ]

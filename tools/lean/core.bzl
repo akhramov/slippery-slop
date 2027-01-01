@@ -5,13 +5,14 @@ library is made again here, and compiled with the runtime from Lean's source.
 """
 
 load("@rules_lean4//lean:toolchain.bzl", "TOOLCHAIN_TYPE")
+load("@rules_pkg//pkg:providers.bzl", "PackageFilesInfo")
 
 def _lean_core_c_impl(ctx):
     lean = ctx.toolchains[TOOLCHAIN_TYPE].lean
     library = [
         f
         for f in lean.files.to_list()
-        if "/lib/lean/Init" in f.path or "/lib/lean/Std" in f.path or ".so" in f.basename
+        if f.extension != "ilean" and "/lib/lean/" in f.path or ".so" in f.basename
     ]
     outs = []
     for src in ctx.files.srcs:
@@ -34,6 +35,24 @@ lean_core_c = rule(
     doc = "The C of modules of Lean's own library, from their sources.",
     implementation = _lean_core_c_impl,
     attrs = {"srcs": attr.label_list(allow_files = [".lean"], mandatory = True)},
+    toolchains = [TOOLCHAIN_TYPE],
+)
+
+def _lean_modules_impl(ctx):
+    files = {}
+    for f in ctx.toolchains[TOOLCHAIN_TYPE].lean.files.to_list():
+        name = f.path.partition("/lib/lean/")[2]
+        if name.endswith((".olean", ".ir", ".ir.sig")) and name.startswith(tuple(ctx.attr.prefixes)):
+            files[name] = f
+    return [
+        DefaultInfo(files = depset(files.values())),
+        PackageFilesInfo(dest_src_map = files, attributes = {}),
+    ]
+
+lean_modules = rule(
+    doc = "The public half of modules of Lean's own library, for rules_pkg.",
+    implementation = _lean_modules_impl,
+    attrs = {"prefixes": attr.string_list(mandatory = True, doc = "What their files' names start with.")},
     toolchains = [TOOLCHAIN_TYPE],
 )
 

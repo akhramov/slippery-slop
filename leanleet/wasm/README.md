@@ -1,39 +1,31 @@
 # Lean inside the add-on
 
-An experiment: Lean itself as WebAssembly, so that the extension needs no helper program. It works, but
-Bazel does not build it yet, and the helper is still what `//leanleet:install` installs.
+The extension with Lean itself in it, as WebAssembly, so that there is no helper program to install.
 
-Measured with Lean 4.37.1, emscripten 6.0.0 and Firefox 162, on a fast desktop:
+    bazel build //leanleet/wasm:extension
 
-| | |
-|---|---|
-| The add-on | 83 MB (Lean 19, its library 59, the C library 5), all gzip |
-| From nothing to the first C | 2.4 s |
-| After a change | about 0.1 to 0.5 s |
-| C for the 26 solutions | the same as from the same code run natively |
+That makes `bazel-bin/leanleet/wasm/leanleet-wasm.xpi`. To try it, load that as a temporary add-on in
+`about:debugging#/runtime/this-firefox`. It is not part of `//...`, as it compiles all of Lean, which takes
+more than half an hour of processor time, and 7 GB of memory to link.
 
-Against the helper, 10 of the 26 differ a little, because only the public halves of Lean's library are in
-it (the private ones are twice as much again). All of them pass their tests.
+## What is too deep
 
-## Limits
+Lean goes one call deeper for each thing in another thing, and Firefox gives little stack. In a worker, 34
+`else if`s are fine, and so are 34 `if` lines in one `do`, or 17 `if`s in each other. What is too deep there
+is tried again on the add-on's own thread, which has about twice as much. If that is not enough either, the
+error is at the definition, and says what to do: split it into smaller functions, or use `match` instead of
+a long `else if`. Lean is gone when that happens, and is loaded again.
 
-- Firefox gives workers little stack. An `else if` chain of 20 or 20 `if` lines in one `do` are fine, 40
-  and 50 are not. On the main thread of a page, 60 and 50 are. Then the worker has to start again.
-- It needs 64-bit memory, as Lean's `.olean` files are for 64 bits.
-- There is only `Init` and `Std.Data` to import.
-- GMP is LGPL, and would be part of what we give out.
+What takes over 25 seconds, such as an endless `#eval`, is stopped. That works only in the worker, so such a
+thing is not tried again. Firefox stops the add-on, and so Lean, when it has had nothing to do for 30
+seconds. The next change then takes the two seconds more that loading Lean takes.
 
-## How it was built
+## How it is made
 
-1. Lean's own C: `lean -c` for everything that `Init`, `Std` and `Lean` import, 2484 modules.
-2. Lean's C++ (`src/{runtime,kernel,library,util,initialize}`) with `lean4.patch`, without
-   `LEAN_MULTI_THREAD`, so that whoever waits for a task runs it. `uv.c` is the little that it needs of libuv.
-   Traps stand in for the five `lean_uv_{tcp,udp}_*` functions that are then missing.
-3. `symtab.py` makes the table that replaces `dlsym`: the interpreter looks up compiled functions by name.
-4. GMP 6.3.0 with `--host=wasm64-unknown-none --disable-assembly`.
-5. Everything and `browser.c` with `emcc -O2 -sMEMORY64=1 -fwasm-exceptions -sALLOW_MEMORY_GROWTH=1
-   -sMAXIMUM_MEMORY=8589934592 -sSTACK_SIZE=67108864 -Wl,--gc-sections --no-entry -sFORCE_FILESYSTEM=1
-   -sEXPORTED_RUNTIME_METHODS=FS,stringToNewUTF8,UTF8ToString -sEXPORTED_FUNCTIONS=_malloc,_free,_start,_answer`.
-   The link takes a minute and 6.5 GB.
-6. `pack.py` puts the `.olean`, `.ir` and `.ir.sig` of `Init` and `Std.Data` in one file.
-7. `extension/` and `../extension/{bridge,page}.js` with the three files, each gzip, are the add-on.
+- `//tools/lean:lean4-wasm.patch` is what Lean's own source needs: whoever waits for a task runs it, as there
+  are no threads. Numbers in Lean's released `.olean` files, which are as GMP has them, are changed to Lean's
+  own when they are loaded. There is no GMP.
+- `Symbols.lean` makes the table that Lean's interpreter finds compiled functions with.
+- `Leanleet/Inside.lean` does what the helper does, but in the same program.
+- There are only the public halves of `Init` and `Std.Data` to import, as the rest is twice as much again.
+  For some solutions the C differs a little from the helper's because of that.

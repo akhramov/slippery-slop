@@ -2,17 +2,38 @@ module(name = "slop")
 
 bazel_dep(name = "positivesum_rules_lean4", version = "0.1.2", repo_name = "rules_lean4")
 bazel_dep(name = "llvm", version = "0.8.28")
+bazel_dep(name = "emsdk", version = "7.0.5")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.31")
 bazel_dep(name = "rules_rust", version = "0.76.3")
 bazel_dep(name = "rules_pkg", version = "1.1.0")
-bazel_dep(name = "rules_python", version = "1.8.3")
+bazel_dep(name = "rules_python", version = "1.8.4")
 
 bazel_dep(name = "aspect_rules_lint", version = "2.9.1", dev_dependency = True)
 bazel_dep(name = "buildifier_prebuilt", version = "6.4.0", dev_dependency = True)
 
 # Only because aspect_rules_lint would get one that is too old for Bazel 9.
 bazel_dep(name = "rules_go", version = "0.65.0", dev_dependency = True)
+
+# Lean in the browser has 64-bit memory, and emsdk comes without libraries for that.
+emscripten_cache = use_extension("@emsdk//:emscripten_cache.bzl", "emscripten_cache")
+emscripten_cache.configuration(flags = ["--wasm64"])
+emscripten_cache.targets(targets = [
+    "libGL-getprocaddr",
+    "libal",
+    "libc",
+    "libc++-legacyexcept",
+    "libc++abi-legacyexcept",
+    "libclang_rt.builtins",
+    "libdlmalloc",
+    "libemcc-legacysjlj",
+    "libhtml5",
+    "libnoexit",
+    "libprintf_long_double",
+    "libsockets",
+    "libstubs",
+    "libunwind-legacyexcept",
+])
 
 lean = use_extension("@rules_lean4//lean:extensions.bzl", "lean")
 lean.toolchain(
@@ -86,6 +107,8 @@ http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_
 http_archive(
     name = "lean4_source",
     build_file = "//tools/lean:lean4.BUILD",
+    patch_args = ["-p1"],
+    patches = ["//tools/lean:lean4-wasm.patch"],
     sha256 = "5f5bfdb0155cd36348c7f109ddd8a8600f585de61a1843c1032dcecfbeaeefed",
     strip_prefix = "lean4-4.37.1",
     url = "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.1.tar.gz",

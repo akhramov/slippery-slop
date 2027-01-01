@@ -1,0 +1,157 @@
+load("@emsdk//emscripten_toolchain:wasm_rules.bzl", "wasm_cc_binary")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_lean4//lean:defs.bzl", "lean_library")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
+load("//leanleet/wasm:defs.bzl", "lean_symbols")
+load("//tools/lean:core.bzl", "lean_modules")
+load("//tools/lean:static.bzl", "lean_c")
+
+package(default_visibility = ["//visibility:private"])
+
+lean_library(
+    name = "Symbols",
+    src = "Symbols.lean",
+    module = "Symbols",
+)
+
+lean_c(
+    name = "symbols_c",
+    module = ":Symbols",
+)
+
+cc_binary(
+    name = "symbols",
+    srcs = [":symbols_c"],
+    copts = [
+        "-O2",
+        "-w",
+    ],
+    linkopts = [
+        "-static",
+        "-no-pie",
+    ],
+    deps = ["//tools/lean:runtime"],
+)
+
+# What follows is manual, as it compiles all of Lean: half an hour of processor time, and linking takes
+# 7 GB of memory.
+
+lean_symbols(
+    name = "table",
+    srcs = [
+        "@lean4_source//:core_c",
+        "@lean4_source//:lean_c",
+    ],
+    only = [
+        "/core_c/",
+        "/lean_c/Std",
+    ],
+    tags = ["manual"],
+)
+
+lean_c(
+    name = "leanleet_c",
+    module = "//leanleet:Leanleet/Inside",
+)
+
+cc_binary(
+    name = "lean",
+    srcs = [
+        "browser.c",
+        "uv.c",
+        ":leanleet_c",
+        ":table",
+    ],
+    copts = [
+        "-Os",
+        "-w",
+        "-sMEMORY64=1",
+        "-fwasm-exceptions",
+    ],
+    linkopts = [
+        "-O2",
+        "-sMEMORY64=1",
+        "-fwasm-exceptions",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sINITIAL_MEMORY=268435456",
+        "-sMAXIMUM_MEMORY=8589934592",
+        "-sSTACK_SIZE=67108864",
+        "-sMODULARIZE=1",
+        "-sEXPORT_ES6=1",
+        "-sENVIRONMENT=web,worker,node",
+        "-sFORCE_FILESYSTEM=1",
+        "-sINCOMING_MODULE_JS_API=wasmBinary,printErr",
+        "-sEXPORTED_RUNTIME_METHODS=FS,stringToNewUTF8,UTF8ToString",
+        "-sEXPORTED_FUNCTIONS=_malloc,_free,_start,_answer",
+        "--no-entry",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:emscripten"],
+    deps = ["@lean4_source//:wasm"],
+)
+
+wasm_cc_binary(
+    name = "lean_wasm",
+    cc_target = ":lean",
+    outputs = [
+        "lean.js",
+        "lean.wasm",
+    ],
+    tags = ["manual"],
+)
+
+filegroup(
+    name = "lean_js",
+    srcs = ["lean.js"],
+    tags = ["manual"],
+)
+
+# What solutions can import, and all that that imports.
+lean_modules(
+    name = "modules",
+    prefixes = [
+        "Init.",
+        "Init/",
+        "Std/Data.",
+        "Std/Data/",
+        "Std/Do.",
+        "Std/Do/",
+        "Std/Internal/ForIn",
+        "Std/Tactic/Do",
+        "Std/WP/Tactic",
+    ],
+)
+
+pkg_tar(
+    name = "modules_tar",
+    srcs = [":modules"],
+    compression_level = 9,
+    extension = "tar.gz",
+    package_dir = "modules",
+    package_file_name = "modules.tar.gz",
+)
+
+pkg_tar(
+    name = "lean_tar",
+    srcs = [
+        "lean.wasm",
+        "//leanleet:library",
+    ],
+    compression_level = 9,
+    extension = "tar.gz",
+    package_file_name = "lean.tar.gz",
+    tags = ["manual"],
+)
+
+pkg_zip(
+    name = "extension",
+    srcs = [
+        ":lean_js",
+        ":lean_tar",
+        ":modules_tar",
+        "//leanleet:extension_page",
+    ] + glob(["extension/*"]),
+    out = "leanleet-wasm.xpi",
+    tags = ["manual"],
+)

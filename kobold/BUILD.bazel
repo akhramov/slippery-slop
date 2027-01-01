@@ -1,7 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 load("@rules_lean4//lean:defs.bzl", "lean_library", "lean_proof_test")
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//tools/lean:core.bzl", "for_platform")
 load("//tools/lean:static.bzl", "lean_c")
 
@@ -9,6 +8,7 @@ package(default_visibility = ["//visibility:private"])
 
 # Modules and what they import.
 MODULES = {
+    "Install": [],
     "Kobold/Bytes": [],
     "Kobold/Catalogue": [
         ":Kobold/Convert",
@@ -111,33 +111,26 @@ for_platform(
     program = ":kobold",
 )
 
-# To be unpacked at the top of the reader's disk.
-genrule(
-    name = "kobo",
-    srcs = [
-        "kobo/nickelmenu",
-        "kobo/start.sh",
-        ":kobold_for_kobo",
-    ],
-    outs = ["kobo.tar"],
-    cmd = """
-top=$$(mktemp -d)
-mkdir -p $$top/.adds/kobold $$top/.adds/nm
-cp -L $(location :kobold_for_kobo) $$top/.adds/kobold/kobold
-cp -L $(location kobo/start.sh) $$top/.adds/kobold/start.sh
-cp -L $(location kobo/nickelmenu) $$top/.adds/nm/kobold
-chmod -R u=rwX,go=rX $$top
-tar --create --file $@ --directory $$top --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner .adds
-rm -r $$top
-""",
+# Puts that on a reader that is connected, with the buttons for its menu.
+lean_c(
+    name = "install_c",
+    module = ":Install",
 )
 
-# Puts that on a reader that is connected.
-sh_binary(
+cc_binary(
     name = "install",
-    srcs = ["kobo/install.sh"],
-    args = ["$(rootpath :kobo)"],
-    data = [":kobo"],
+    srcs = [":install_c"],
+    args = [
+        "$(rootpath :kobold_for_kobo)",
+        "$(rootpath nickelmenu)",
+    ],
+    copts = COPTS,
+    data = [
+        "nickelmenu",
+        ":kobold_for_kobo",
+    ],
+    linkopts = LINKOPTS,
+    deps = ["//tools/lean:runtime"],
 )
 
 lean_c(

@@ -1,5 +1,5 @@
 # Buttons for NickelMenu. They go to .adds/nm/kobold on the reader. If something fails, the end of the log is shown.
-menu_item :main :Convert books :cmd_output :9500:quiet:/bin/sh /mnt/onboard/.adds/kobold/start.sh
+menu_item :main :Convert books :cmd_output :9500:quiet:cp /mnt/onboard/.adds/kobold/kobold /tmp/kobold-start && /tmp/kobold-start start
   chain_success :nickel_browser :modal:http://127.0.0.1:8437/
   chain_failure :cmd_output :2000:/usr/bin/tail -n 3 /mnt/onboard/.adds/kobold/log
 menu_item :main :Add converted books :nickel_misc :rescan_books_full

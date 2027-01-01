@@ -17,7 +17,7 @@ Written in Lean 4, with no C of its own.
 
     bazel test //kobold/...              # tests and proofs
     bazel build -c opt //kobold          # for this computer
-    bazel build -c opt //kobold:kobo     # for a Kobo
+    bazel build -c opt //kobold:kobold_for_kobo
 
 Lean is not released for the 32-bit ARM processors in these readers, so the last one also compiles Lean's own
 library and runtime from source, which takes a few minutes the first time.

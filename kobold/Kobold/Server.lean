@@ -42,12 +42,18 @@ structure State where
   /-- How many connections are open. -/
   visitors : IO.Ref Nat
 
-/-- Says what happened, if there is to be a log. It is closed after each line, so that it never keeps the disk busy. -/
-private def say (message : String) : IO Unit := do
-  let some path ← IO.getEnv "KOBOLD_LOG" | return
+/-- On a reader, what happened the last time is next to the program. -/
+private def log (root : String) : System.FilePath := s!"{root}/.adds/kobold/log"
+
+def newLog (root : String) : IO Unit := do
+  try IO.FS.writeFile (log root) "" catch _ => pure ()
+
+/-- Says what happened, if there is a log. It is closed after each line, so that it never keeps the disk busy. -/
+def say (root message : String) : IO Unit := do
   try
-    let log ← IO.FS.Handle.mk path .append
-    log.putStrLn s!"{← IO.monoMsNow} {message}"
+    if ← (log root).pathExists then
+      let file ← IO.FS.Handle.mk (log root) .append
+      file.putStrLn s!"{← IO.monoMsNow} {message}"
   catch _ => pure ()
 
 private def books (s : State) : IO (Array Book) := do
@@ -184,7 +190,7 @@ private def cover (s : State) (f : Os.File) (b : Book) : IO Unit := do
 
 private def handle (s : State) (f : Os.File) (r : Request) : IO Unit := do
   unless isHere r.host do
-    say s!"refused, as it is for {r.host}"
+    say s.root s!"refused, as it is for {r.host}"
     return ← answer f "403 Forbidden" "text/plain" s!"Open http://127.0.0.1:{port}/ instead.".toUTF8
   let page := ((r.fields.lookup "page").bind (·.toNat?)).getD 1
   let show_ (message : Option String := none) : IO Unit := do
@@ -220,11 +226,11 @@ private def visit (s : State) (f : Os.File) : IO Unit := do
   try
     match ← read? f with
     | some r =>
-      say s!"{r.method} {r.path} for {r.host}"
+      say s.root s!"{r.method} {r.path} for {r.host}"
       handle s f r
-      say s!"answered {r.path}"
-    | none => say "a connection without a request"
-  catch e => say s!"failed: {e}"
+      say s.root s!"answered {r.path}"
+    | none => say s.root "a connection without a request"
+  catch e => say s.root s!"failed: {e}"
   Os.close f
   s.visitors.modify (· - 1)
 
@@ -246,7 +252,7 @@ def run (root : String) : IO Unit := do
   let some listener ← Os.listen port idle | fail s!"Port {port} is taken."
   let secret := (← IO.getRandomBytes 16).foldl (fun s c => s ++ toString c.toNat) ""
   let s : State := { root, secret, work := ← IO.mkRef {}, books := ← IO.mkRef none, visitors := ← IO.mkRef 0 }
-  say s!"serving {root}"
+  say root s!"serving {root}"
   serve s listener (← IO.monoMsNow)
 
 end Server

@@ -9,25 +9,34 @@ private def usage : String := "Usage:
   kobold serve <folder>     shows them on http://127.0.0.1:8437/
   kobold start [<folder>]   the same in the background; the folder is that of a Kobo"
 
+/-- Where the disk with the books is on a reader. -/
+private def onboard : String := "/mnt/onboard"
+
+/-- Runs another program, if there is one. -/
+private def try_ (cmd : String) (args : Array String) : IO Unit := do
+  try discard (IO.Process.output { cmd, args }) catch _ => pure ()
+
 /-- Runs from a copy: while a program runs from the reader's disk, that cannot be connected to a computer. -/
 private def start (root : String) : IO Unit := do
-  if ← Os.answers Server.port then return
   let copy := "/tmp/kobold"
-  IO.FS.writeBinFile (copy ++ ".new") (← IO.FS.readBinFile (← IO.appPath))
+  let program ← IO.FS.readBinFile (← IO.appPath)
+  if ← Os.answers Server.port then
+    -- What runs can be from before an update.
+    if (← try IO.FS.readBinFile copy catch _ => pure .empty) == program then return
+    try_ "/usr/bin/pkill" #["-f", s!"^{copy} serve"]
+    for _ in [0:20] do if ← Os.answers Server.port then IO.sleep 100
+  -- The network can be off, even the part that is only for the reader itself.
+  if root == onboard then try_ "/sbin/ifconfig" #["lo", "127.0.0.1", "up"]
+  IO.FS.writeBinFile (copy ++ ".new") program
   let all : IO.AccessRight := { read := true, write := true, execution := true }
   IO.setAccessRights (copy ++ ".new") { user := all }
   IO.FS.rename (copy ++ ".new") copy
-  let log := "/tmp/kobold.log"
-  -- Everything it says goes to the log, which is how we learn why it did not start.
-  let child ← IO.Process.spawn {
-    cmd := "/bin/sh", args := #["-c", "exec \"$0\" serve \"$1\" > \"$2\" 2>&1", copy, root, log]
-    cwd := some "/", stdin := .null, stdout := .null, stderr := .null, setsid := true }
-  let said : IO String := do try return (← IO.FS.readFile log).trimAscii.toString catch _ => return ""
+  let child ← IO.Process.spawn { cmd := copy, args := #["serve", root], cwd := some "/", stdin := .null, stdout := .null, stderr := .null, setsid := true }
   for _ in [0:60] do
     if ← Os.answers Server.port then return
-    if let some code ← child.tryWait then fail s!"The catalogue ended with {code}. {← said}"
+    if let some code ← child.tryWait then fail s!"The catalogue ended with {code}."
     IO.sleep 100
-  fail s!"The catalogue runs but cannot be reached. {← said}"
+  fail "The catalogue runs but cannot be reached."
 
 def main (args : List String) : IO UInt32 := do
   try
@@ -47,9 +56,11 @@ def main (args : List String) : IO UInt32 := do
       for b in ← Catalogue.list root do
         if b.status == .waiting && !Catalogue.isPdf b.path then
           try IO.println (← Catalogue.convert root b.path) catch e => IO.eprintln s!"{b.path}: {e}"
-    | ["serve", root] => Server.run root
-    | ["start"] => start "/mnt/onboard"
-    | ["start", root] => start root
+    | ["serve", root] => try Server.run root catch e => Server.say root s!"ended: {e}"; throw e
+    | "start" :: rest =>
+      let root := rest.headD onboard
+      Server.newLog root
+      try start root catch e => Server.say root s!"did not start: {e}"; throw e
     | _ => IO.eprintln usage; return 2
     return 0
   catch e => IO.eprintln e; return 1

@@ -64,7 +64,7 @@ On Linux on x86-64, with a C compiler, make, QEMU and KVM:
     aspect run //emacs9:run
 
 The first makes the folder `bazel-bin/emacs9/emacs9`, and the second opens it in a VM. Its files can be
-given: `-- --files notes.txt`. For a real 9front there is an archive:
+given: `-- --files notes.txt`, and so can a configuration: `-- --config ~/.emacs.d`. For a real 9front there is an archive:
 
     aspect build //emacs9:release
 

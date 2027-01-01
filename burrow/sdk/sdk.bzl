@@ -69,6 +69,8 @@ def _sdk_impl(ctx):
         "ln -s lld $1/bin/ld.lld",
         "ln -s llvm-ar $1/bin/llvm-ranlib",
         "ln -s llvm-objcopy $1/bin/llvm-strip",
+        # All of LLVM's tools are one program, which goes by its name.
+        "for tool in objdump profdata readelf; do ln -s llvm-objcopy $1/bin/llvm-$tool; done",
         "cp -L {} $1/lib/plan9.ld".format(ctx.file._script.path),
         "cp -L {} $1/bin/elf2aout".format(ctx.executable._elf2aout.path),
         "cp -L {} $1/bin/plan9-cc".format(ctx.file._cc.path),

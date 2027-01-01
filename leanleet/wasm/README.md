@@ -32,10 +32,11 @@ seconds. The next change then takes the two seconds more that loading Lean takes
 
 ## A new version
 
-Firefox looks for updates in `updates.json` on `master`. For a new version, raise `version` in
-`extension/manifest.json`, have the add-on signed at addons.mozilla.org ("On your own"), attach what comes back to
-a GitHub release, and add it to `updates`:
+Raise `version` in `extension/manifest.json`, and push a tag with it, like `leanleet-1.1`.
+[GitHub](../../.github/workflows/leanleet-release.yml) then builds the add-on, has Mozilla sign it and makes a
+release of it. That needs the secrets `AMO_API_KEY` and `AMO_API_SECRET`, which are from
+https://addons.mozilla.org/developers/addon/api/key/. `amo.json` is what Mozilla's reviewers are told.
 
-    { "version": "1.1", "update_link": "https://github.com/akhramov/slippery-slop/releases/download/.../leanleet.xpi" }
+Firefox looks for updates in `updates.json` on `master`, so add the version there once the release is out:
 
-Mozilla also wants the source: `git archive --format=tar.gz -o leanleet-source.tar.gz HEAD`.
+    { "version": "1.1", "update_link": "https://github.com/akhramov/slippery-slop/releases/download/leanleet-1.1/leanleet-1.1.xpi" }

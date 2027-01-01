@@ -1,0 +1,64 @@
+# For a tag like leanleet-1.0, builds leanleet's add-on, has Mozilla sign it, and makes a release of it.
+name: leanleet release
+
+on:
+  push:
+    tags: ["leanleet-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check that the tag has the manifest's version
+        run: test "$GITHUB_REF_NAME" = "leanleet-$(jq -r .version leanleet/wasm/extension/manifest.json)"
+      - uses: aspect-build/setup-aspect@ebca96eb49ef58c00d4226de8bd3a0813507dd87 # v2026.38.3
+        with:
+          aspect-api-token: ${{ secrets.ASPECT_API_TOKEN }}
+      - run: aspect build //leanleet/wasm:extension
+      - run: |
+          mkdir dist
+          cp bazel-bin/leanleet/wasm/leanleet-wasm.xpi dist/
+          # Mozilla wants the source of what it signs.
+          git archive --format=tar.gz -o dist/source.tar.gz HEAD
+      - uses: actions/upload-artifact@v7
+        with:
+          name: leanleet
+          path: dist
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: leanleet
+          path: dist
+      - run: npm install --ignore-scripts --prefix "$RUNNER_TEMP/web-ext" web-ext@10.10.0
+      - name: Have Mozilla sign it
+        run: |
+          unzip -q dist/leanleet-wasm.xpi -d unpacked
+          node "$RUNNER_TEMP/web-ext/node_modules/web-ext/bin/web-ext.js" sign --no-input --channel unlisted \
+            --source-dir unpacked --artifacts-dir signed --upload-source-code dist/source.tar.gz \
+            --amo-metadata leanleet/wasm/amo.json --approval-timeout 3600000
+          mv signed/*.xpi "$GITHUB_REF_NAME.xpi"
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "leanleet ${GITHUB_REF_NAME#leanleet-}" \
+            --notes-file leanleet/wasm/NOTES.md "$GITHUB_REF_NAME.xpi"
+        env:
+          GH_TOKEN: ${{ github.token }}

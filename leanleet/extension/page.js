@@ -167,7 +167,10 @@
       say(me.why, "#ef4743");
     } else if (r.c) {
       me.ready = true;
-      say(`Ready: ${Math.ceil(r.c.length / 1024)} KB of C in ${seconds} s`, "#2cbb5d");
+      // That does not change the C, but nothing is proved.
+      const unproved = messages.find((m) => /uses .?sorry/.test(m.text));
+      say(`Ready: ${Math.ceil(r.c.length / 1024)} KB of C in ${seconds} s` +
+        (unproved ? `, but line ${unproved.line} is not proved, as it has a \`sorry\`` : ""), unproved ? "#ffa116" : "#2cbb5d");
     } else {
       me.why = r.error ?? (errors[0] ? whyNot(errors[0], plain(source)) : "There is no C.");
       say(me.why, "#ef4743");

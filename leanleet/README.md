@@ -64,6 +64,9 @@ makes `bazel-bin/leanleet/solutions/two_sum.c` to paste, and `bazel test //leanl
 
 A function that changes its array, list or tree, such as in Rotate Image, returns the new one instead.
 
+Proofs can be in the solution too. Lean checks them, and they are not in the C. There is no Mathlib, only what
+comes with Lean, such as `omega`, `simp` and `grind`.
+
 A class, such as in [LRU Cache](solutions/LRUCache.lean), is a structure with the state, and each method
 returns the new state, after its result if it has one:
 

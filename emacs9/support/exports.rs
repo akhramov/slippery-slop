@@ -12,7 +12,7 @@ use crate::bitmap::bitmap;
 use crate::canvas::Canvas;
 use crate::fonts::{self, Face, Font};
 use crate::menus::{Item, Menu, Tracker, What};
-use crate::window::events::{Pair, MENU_BAR_RESIZE};
+use crate::window::events::Pair;
 use crate::window::{display, listen, pointer, sleep, with, Number, Windows};
 use rio::Rect;
 use std::ffi::{c_char, c_double, c_int, c_long, c_void, CStr};
@@ -831,12 +831,10 @@ pub extern "C" fn BMenu_delete_from(menu: Id, start: c_int, count: c_int) {
 pub extern "C" fn BMenuBar_new(view: Id) -> Id {
     let bar = new_menu();
     on_frame(view, |w, it| {
-        let height = Menu::bar_height(w.menu_font.as_ref());
         if let Some(frame) = w.frames.get_mut(&it) {
             frame.menu_bar = bar;
-            let x = frame.canvas.width;
-            w.send(MENU_BAR_RESIZE, Pair { window: view, x, y: height });
         }
+        w.tell_menu_bar(it);
         touch_bars(w);
     });
     pointer(bar)

@@ -406,6 +406,7 @@ impl Windows {
             if !shy {
                 self.activate(number);
             }
+            self.tell_menu_bar(number);
         } else {
             self.place(&self.frames[&number]);
             display().remove(&layer);
@@ -418,6 +419,14 @@ impl Windows {
                 self.activate(next.unwrap_or(0));
             }
         }
+    }
+
+    /// How high the menu bar is. Emacs ignores this until it knows the frame, which may be after the bar
+    /// was made, so it is told again when the frame can be seen.
+    pub fn tell_menu_bar(&mut self, number: Number) {
+        let Some(frame) = self.frames.get(&number).filter(|frame| frame.menu_bar != 0) else { return };
+        let (x, y) = (frame.canvas.width, Menu::bar_height(self.menu_font.as_ref()));
+        self.send(MENU_BAR_RESIZE, Pair { window: pointer(number), x, y });
     }
 
     /// With its child frames above it.
@@ -612,7 +621,7 @@ impl Windows {
         self.frames.contains_key(&frame) && self.bar_at(frame, x, y).is_some()
     }
 
-    fn on_mouse(&mut self, event: &Event) {
+    pub fn on_mouse(&mut self, event: &Event) {
         match event.kind {
             Kind::Resize => {
                 let whole = self.whole();

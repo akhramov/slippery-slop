@@ -52,11 +52,19 @@ run make -j"$JOBS" -C src HAVE_BE_APP=no CPPFLAGS="-isystem $work/sdk/include/em
 run make -j"$JOBS" -C lib-src etags ebrowse hexl
 
 mkdir -p "$out/bin" "$out/fonts" "$out/site-lisp"
-cp -L $LISP lisp/
+cd "$root"
+cp -L $LISP "$work/src/lisp/"
+cp -L $FONTS "$out/fonts/"
+cp -L "$LAUNCHER" "$out/bin/emacs"
+cd "$work/src"
 find lisp etc \( -name 'ChangeLog*' -o -name Makefile.in -o -name '*.svg' -o -name '*.png' \) -type f -exec rm -f {} +
 cp -R lisp etc info "$out/"
 cp COPYING "$out/"
-for font in $FONTS; do cp -L "$font" "$out/fonts/"; done
+# As Emacs' own installation has it, so that folders in site-lisp are found.
+cat >"$out/site-lisp/subdirs.el" <<'END'
+(if (fboundp 'normal-top-level-add-subdirs-to-load-path)
+    (normal-top-level-add-subdirs-to-load-path))
+END
 program() {
 	llvm-strip "$1" -o "$work/program"
 	"$root/$ELF2AOUT" "$work/program" "$2"
@@ -65,3 +73,4 @@ program() {
 program src/temacs "$out/temacs"
 for tool in etags ebrowse hexl; do program "lib-src/$tool" "$out/bin/$tool"; done
 chmod -R u+w,a+rX "$out"
+chmod +x "$out/bin/emacs"

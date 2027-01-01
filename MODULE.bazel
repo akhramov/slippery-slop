@@ -97,6 +97,22 @@ filegroup(
     ]],
     visibility = ["//visibility:public"],
 )
+
+# The family that Emacs wants all of.
+filegroup(
+    name = "all_styles",
+    srcs = ["ttf/DejaVuSans{}.ttf".format(name) for name in [
+        "",
+        "-Bold",
+        "-BoldOblique",
+        "-Oblique",
+        "Mono",
+        "Mono-Bold",
+        "Mono-BoldOblique",
+        "Mono-Oblique",
+    ]],
+    visibility = ["//visibility:public"],
+)
 """,
     sha256 = "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7",
     strip_prefix = "dejavu-fonts-ttf-2.37",

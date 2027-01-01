@@ -518,7 +518,12 @@ impl Tracker {
         let Some(mut tracker) = w.tracker.take() else { return false };
         f(&mut tracker, w);
         match tracker.done {
-            Some(chosen) => tracker.finish(w, chosen),
+            Some(chosen) => {
+                tracker.finish(w, chosen);
+                // Emacs was told nothing of the mouse in the meantime.
+                let ((x, y), buttons) = (w.mouse, w.buttons);
+                w.on_mouse(&Event { x, y, buttons, ..Event::new(Kind::Move) });
+            }
             None => w.tracker = Some(tracker),
         }
         true

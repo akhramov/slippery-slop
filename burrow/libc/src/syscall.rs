@@ -132,6 +132,8 @@ unsafe fn system_call(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> Result {
         SYS_open => files::open(string(a), b as c_int, c as u32),
         SYS_unlink => files::remove(string(a), false),
         SYS_rmdir => files::remove(string(a), true),
+        // Asks whether an open file is a link, which none is.
+        SYS_readlinkat if string(b).is_empty() => Err(Errno(ENOENT)),
         SYS_openat | SYS_readlinkat | SYS_unlinkat | SYS_mkdirat | SYS_faccessat | SYS_newfstatat => in_folder(n, fd, string(b), c, d),
         SYS_stat | SYS_lstat => put(b, status(File::Path(string(a)))),
         SYS_fstat => put(b, status(File::Open(fd))),

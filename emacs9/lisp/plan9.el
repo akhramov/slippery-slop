@@ -48,6 +48,12 @@
               diff-command "/bin/ape/diff"
               find-program "walk")
 
+;; The window is drawn without the help of a toolkit, so Emacs shows its own
+;; tooltips, and asks for files and fonts in the minibuffer.
+(setq use-system-tooltips nil
+      use-file-dialog nil)
+(fmakunbound 'x-select-font)
+
 (defun plan9-set-up ()
   "Find out what is only known when Emacs runs."
   (setq shell-file-name "/bin/rc"

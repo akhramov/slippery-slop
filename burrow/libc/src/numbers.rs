@@ -154,18 +154,19 @@ fn kernel_flags(fd: c_int) -> c_int {
 }
 
 fn set_flags(fd: c_int, flags: c_int) -> Result {
+    let known = if signals::on() { O_NONBLOCK | O_ASYNC } else { O_NONBLOCK };
     if me().object(fd).is_none() {
         if device(fd).is_none() {
             return Err(Errno(EBADF));
         }
-        if flags & O_NONBLOCK == 0 || kernel_flags(fd) == O_WRONLY {
+        if flags & known == 0 || kernel_flags(fd) == O_WRONLY {
             return Ok(0);
         }
         adopt(fd)?;
     }
     let _s = enter();
     if let Some(o) = me().object(fd) {
-        o.flags.set(o.flags.get() & !O_NONBLOCK | flags & O_NONBLOCK);
+        o.flags.set(o.flags.get() & !known | flags & known);
     }
     Ok(0)
 }
@@ -437,6 +438,10 @@ pub fn pump(j: Ptr<Job>, wanted: impl Fn(&[u8]) -> bool) -> bool {
         let v = iovec { iov_base: buf.as_mut_ptr().cast(), iov_len: n };
         if s.send(inner, &[v], 0, &mut None).is_err() {
             break;
+        }
+        // So that Emacs hears C-g in a terminal while it is busy.
+        if j.outer.get().is_some_and(|o| o.flags.get() & O_ASYNC != 0) {
+            s.outside(|| signals::send(SIGIO));
         }
     }
     false

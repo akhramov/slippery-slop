@@ -14,7 +14,8 @@ command prints, for at most --timeout), "move X Y", "press BUTTONS", "click", "w
 import argparse, codecs, datetime, io, os, re, socket, struct, subprocess, sys, tarfile, tempfile, threading, time, zoneinfo
 
 KEYS = {" ": "spc", "=": "equal", "\n": "ret", "/": "slash", ".": "dot", "-": "minus", "!": "shift-1", ":": "shift-semicolon",
-        ";": "semicolon", ",": "comma", "_": "shift-minus", "?": "shift-slash"}
+        ";": "semicolon", ",": "comma", "_": "shift-minus", "?": "shift-slash",
+        "(": "shift-9", ")": "shift-0", "'": "apostrophe", '"': "shift-apostrophe", "*": "shift-8", "+": "shift-equal"}
 SIZE = "1024x768"
 
 
@@ -159,7 +160,9 @@ def main(words=None):
         ] + ([
             "-audiodev", f"wav,id=sound,path={a.audio}" if a.audio else "pa,id=sound", "-device", "ich9-intel-hda",
             "-device", "hda-output,audiodev=sound",
-        ] if a.audio or a.show else []))
+        ] if a.audio or a.show else []),
+            # For changes to the image. It is /var/tmp otherwise, which Bazel's sandbox cannot write to.
+            env={**os.environ, "TMPDIR": tmp})
         try:
             for _ in range(600):
                 if os.path.exists(f"{tmp}/monitor") and os.path.exists(f"{tmp}/serial"):

@@ -1,0 +1,27 @@
+This is GNU Emacs 31.1 for 9front on amd64: an unofficial port, which the
+GNU project and the Free Software Foundation have nothing to do with. An AI
+wrote what was changed for it. Report no problems with it to them.
+
+It has to be at /sys/lib/emacs9:
+
+	cd /sys/lib
+	tar xzf emacs9-amd64.tgz
+	bind -a /sys/lib/emacs9/bin /bin
+
+Put the last line in $home/lib/profile. Then, in a window of rio,
+
+	emacs
+
+The Alt key is Meta. Without rio, or in a terminal window, use vt(1), in
+which Esc is Meta:
+
+	vt -x emacs -nw
+
+It is an experiment. It has only been tried in QEMU.
+
+Emacs, and what was changed in it, is under the GNU General Public License,
+version 3 or later: see COPYING. The source is in the folder emacs9 of
+https://github.com/akhramov/slippery-slop under the tag of the release. It
+has the address and the checksum of GNU's own, and builds all of this.
+The other licenses are in the folder licenses: those of musl, LLVM's library
+and Rust's, which are in the program, and those of the DejaVu and Noto fonts.

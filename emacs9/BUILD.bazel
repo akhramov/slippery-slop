@@ -1,5 +1,9 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@rules_rust//rust:defs.bzl", "rust_static_library", "rust_test")
+load("//burrow:plan9.bzl", "for_plan9")
+load(":emacs9.bzl", "emacs_build", "emacs_dump")
 
+# What stands for Haiku, and for termcap, beneath Emacs.
 rust_static_library(
     name = "support",
     srcs = glob(["support/*.rs"]),
@@ -10,4 +14,120 @@ rust_static_library(
         "@ab_glyph_rasterizer",
         "@ttf_parser",
     ],
+)
+
+# The parts of it that need no window.
+rust_test(
+    name = "support_test",
+    srcs = glob(["support/*.rs"]),
+    crate_root = "support/lib.rs",
+    deps = [
+        "//burrow/browser:rio",
+        "@ab_glyph_rasterizer",
+        "@ttf_parser",
+    ],
+)
+
+filegroup(
+    name = "include",
+    srcs = glob(["include/**"]),
+)
+
+# Not built by //..., as it takes a minute and has to be dumped in a VM, which needs QEMU and KVM.
+emacs_build(
+    name = "built",
+    fonts = [
+        "@dejavu_fonts//:all_styles",
+        "@noto_cjk//file",
+    ],
+    launcher = "rc/emacs",
+    lisp = glob(["lisp/*.el"]),
+    support = ":support",
+    tags = ["manual"],
+    target_compatible_with = ["//burrow:plan9"],
+)
+
+for_plan9(
+    name = "undumped",
+    src = ":built",
+    out = "undumped.d",
+    tags = ["manual"],
+)
+
+# All of Emacs, for /sys/lib/emacs9.
+emacs_dump(
+    name = "emacs9",
+    src = ":undumped",
+    tags = ["manual"],
+)
+
+# Opens it in a VM.
+py_binary(
+    name = "run",
+    srcs = ["run.py"],
+    args = [
+        "$(rootpath //burrow:image)",
+        "$(rootpath :emacs9)",
+    ],
+    data = [
+        ":emacs9",
+        "//burrow:image",
+    ],
+    tags = ["manual"],
+    deps = ["//burrow:vm_lib"],
+)
+
+[
+    py_test(
+        name = name + "_test",
+        size = "medium",
+        srcs = ["tests/vm_test.py"],
+        args = [
+            name,
+            "$(rootpath //burrow:image)",
+            "$(rootpath :emacs9)",
+            "$(rootpath {})".format(lisp),
+        ],
+        data = [
+            lisp,
+            ":emacs9",
+            "//burrow:image",
+        ],
+        main = "tests/vm_test.py",
+        tags = ["manual"],
+        deps = ["//burrow:vm_lib"],
+    )
+    for name, lisp in [
+        ("batch", "tests/batch.el"),
+        ("terminal", "tests/window.el"),
+        ("window", "tests/window.el"),
+    ]
+]
+
+genrule(
+    name = "release",
+    srcs = [
+        "release/README",
+        ":emacs9",
+        "//burrow:licenses",
+    ],
+    outs = [
+        "emacs9-amd64.tgz",
+        "emacs9-amd64.tgz.sha256",
+    ],
+    cmd = """
+set -eu
+archive=$$PWD/$(location emacs9-amd64.tgz)
+top=$$(mktemp -d)
+cp -rL $(location :emacs9) $$top/emacs9
+chmod -R u+w $$top/emacs9
+mkdir $$top/emacs9/licenses
+cp -L $(location release/README) $$top/emacs9/
+cp -L $(locations //burrow:licenses) $$top/emacs9/licenses/
+tar -C $$top --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,a+rX -cf - emacs9 | gzip -n9 >$$archive
+cd $$(dirname $$archive)
+sha256sum emacs9-amd64.tgz >emacs9-amd64.tgz.sha256
+rm -r $$top
+""",
+    tags = ["manual"],
 )

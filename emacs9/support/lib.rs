@@ -21,21 +21,38 @@ mod ports;
 mod termcap;
 mod window;
 
-extern "C" {
-    fn __p9_signals();
+#[cfg(not(test))]
+mod start {
+    extern "C" {
+        fn __p9_signals();
+    }
+
+    /// Burrow's libc has signals only for a program that asks before main.
+    extern "C" fn ask() {
+        unsafe { __p9_signals() }
+    }
+
+    #[used]
+    #[link_section = ".init_array"]
+    static ASK: extern "C" fn() = ask;
 }
 
-/// Burrow's libc has signals only for a program that asks before main.
-extern "C" fn ask() {
-    unsafe { __p9_signals() }
+/// What Emacs has, for tests without it.
+#[cfg(test)]
+mod emacs {
+    use std::ffi::{c_int, c_void};
+
+    #[no_mangle]
+    extern "C" fn haiku_write(_: c_int, _: *mut c_void) -> c_int {
+        0
+    }
+
+    #[no_mangle]
+    extern "C" fn haiku_io_init_in_app_thread() {}
 }
 
-#[used]
-#[link_section = ".init_array"]
-static ASK: extern "C" fn() = ask;
-
-/// Whether Emacs has a window to run in. It is asked here, and not in another file, for ASK to be
-/// linked with it.
+/// Whether Emacs has a window to run in. It is asked here, and not in another file, for start::ASK
+/// to be linked with it.
 #[no_mangle]
 pub extern "C" fn emacs9_has_window() -> bool {
     std::fs::metadata("/dev/winname").is_ok()

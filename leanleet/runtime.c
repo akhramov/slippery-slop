@@ -1212,7 +1212,11 @@ char *lc_str(lean_object *s) {
 
 lean_object *lc_list_in(struct ListNode *l) {
     lean_object *first = lean_box(0), *last = 0;
-    for (; l; l = l->next) {
+    // `seen` moves up to `l` each time that the way from there has doubled.
+    struct ListNode *seen = 0;
+    for (size_t n = 1; l; l = l->next, n++) {
+        if (l == seen) lean_internal_panic("leanleet: the list goes round, which a Lean list cannot do");
+        if (!(n & (n - 1))) seen = l;
         lean_object *c = lean_alloc_ctor(1, 2, 0);
         lean_ctor_set(c, 0, lean_int64_to_int(l->val));
         lean_ctor_set(c, 1, lean_box(0));
@@ -1246,5 +1250,68 @@ struct TreeNode *lc_tree_out(lean_object *t) {
     r->val = lc_int(lean_ctor_get(t, 0));
     r->left = lc_tree_out(lean_ctor_get(t, 1));
     r->right = lc_tree_out(lean_ctor_get(t, 2));
+    return r;
+}
+// The node that LeetCode has with the value of another.
+struct TreeNode *lc_tree_find(struct TreeNode *t, lean_object *o) {
+    if (!t || lean_is_scalar(o)) return 0;
+    if (t->val == lc_int(lean_ctor_get(o, 0))) return t;
+    struct TreeNode *l = lc_tree_find(t->left, o);
+    return l ? l : lc_tree_find(t->right, o);
+}
+
+// The nodes of a graph, each at its place, and a hash table of the places plus one.
+static void **lc_places;
+static size_t lc_places_n, lc_slots_n;
+static size_t *lc_slots;
+
+static size_t *lc_slot(void *p) {
+    size_t i = (size_t)((uint64_t)(size_t)p * 0x9e3779b97f4a7c15u >> 20) & (lc_slots_n - 1);
+    while (lc_slots[i] && lc_places[lc_slots[i] - 1] != p) i = (i + 1) & (lc_slots_n - 1);
+    return lc_slots + i;
+}
+void lc_places_start(void) {
+    lc_places_n = 0;
+    free(lc_slots);
+    lc_slots_n = 64;
+    lc_slots = calloc(lc_slots_n, sizeof(size_t));
+    lc_places = realloc(lc_places, lc_slots_n / 2 * sizeof(void *));
+    if (!lc_slots || !lc_places) lean_internal_panic_out_of_memory();
+}
+size_t lc_place(void *p) {
+    size_t *s = lc_slot(p);
+    if (*s) return *s - 1;
+    lc_places[lc_places_n] = p;
+    *s = ++lc_places_n;
+    if (lc_places_n == lc_slots_n / 2) {
+        lc_slots_n *= 2;
+        free(lc_slots);
+        lc_slots = calloc(lc_slots_n, sizeof(size_t));
+        lc_places = realloc(lc_places, lc_slots_n / 2 * sizeof(void *));
+        if (!lc_slots || !lc_places) lean_internal_panic_out_of_memory();
+        for (size_t i = 0; i < lc_places_n; i++) *lc_slot(lc_places[i]) = i + 1;
+    }
+    return lc_places_n - 1;
+}
+lean_object *lc_pointer(void *p) {
+    if (!p) return lean_box(0);
+    lean_object *r = lean_alloc_ctor(1, 1, 0);
+    lean_ctor_set(r, 0, lean_usize_to_nat(lc_place(p)));
+    return r;
+}
+// The place in an `Option Nat`, or `n` if there is none below that.
+size_t lc_index(lean_object *o, size_t n) {
+    if (lean_is_scalar(o)) return n;
+    lean_object *i = lean_ctor_get(o, 0);
+    return lean_is_scalar(i) && lean_unbox(i) < n ? lean_unbox(i) : n;
+}
+void *lc_pointer_out(lean_object *o) {
+    size_t i = lc_index(o, lc_places_n);
+    return i < lc_places_n ? lc_places[i] : 0;
+}
+lean_object *lc_pair(lean_object *a, lean_object *b) {
+    lean_object *r = lean_alloc_ctor(0, 2, 0);
+    lean_ctor_set(r, 0, a);
+    lean_ctor_set(r, 1, b);
     return r;
 }

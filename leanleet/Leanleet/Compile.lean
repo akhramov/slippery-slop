@@ -1,6 +1,6 @@
 import Lean.Data.Json
 import Leanleet.Bundle
-import Leanleet.Signature
+import Leanleet.Glue
 
 /-! Has Lean compile a solution, and makes LeetCode's C of it. -/
 
@@ -63,7 +63,7 @@ private def message (s : Signature) (last : Nat) (line : String) : Option Messag
   if l ≤ last then
     return { severity, line := l, column := c, endLine := el, endColumn := ec, text }
   -- It is about what comes after the solution, which its author does not see.
-  let name := ((s.inLean[(l - last - 1) / 3]?).map (·.leanName)).getD "function"
+  let name := (s.leanNames[(l - last - 1) / 3]?).getD "function"
   return { severity, line := last, column := 0, endLine := last, endColumn := 1000
            text := s!"LeetCode asks for a `{name}` of another type, or there is none.\n{text}" }
 

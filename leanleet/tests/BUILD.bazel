@@ -4,7 +4,10 @@ load("//leanleet:defs.bzl", "leetcode_solution", "leetcode_test")
 load("//tools/lean:static.bzl", "lean_c")
 
 exports_files(
-    glob(["*.c"]),
+    glob([
+        "*.c",
+        "preludes/*.h",
+    ]),
     visibility = ["//leanleet:__subpackages__"],
 )
 

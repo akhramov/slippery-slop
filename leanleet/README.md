@@ -57,6 +57,10 @@ makes `bazel-bin/leanleet/solutions/two_sum.c` to paste, and `bazel test //leanl
 | `int*`, `int**`, `char**` and others, with lengths | `Array`, in `Array` |
 | `struct ListNode*` | `List Int` |
 | `struct TreeNode*` | `TreeNode`, which is in the stub |
+| `struct Node*`, of graphs and others | `Array Node`, in which pointers are places |
+| `struct NestedInteger*`, `struct Iterator*` | `NestedInteger`, which is in the stub, and `List Int` |
+| functions such as `isBadVersion` | an argument, such as `isBadVersion : Int → Bool` |
+| objects such as `MountainArray*` | a structure of such functions |
 
 A function that changes its array, list or tree, such as in Rotate Image, returns the new one instead.
 
@@ -72,8 +76,15 @@ def LRUCache.get (obj : LRUCache) (key : Int) : Int × LRUCache := ...
 def LRUCache.put (obj : LRUCache) (key value : Int) : LRUCache := ...
 ```
 
-`Init` and `Std.Data` are there, and numbers of any size. Not there yet: other structs
-(such as the `Node` of graphs), lists with cycles, and input and output. `dbg_trace` shows up
+LeetCode's C does not say everything, so leanleet knows some functions by their names:
+
+- `removeDuplicates`, `removeElement` and `compress` return what to keep of the array, and not its length.
+- `hasCycle`, `detectCycle` and `getIntersectionNode` get all nodes in an array, and places in it.
+- `lowestCommonAncestor` returns LeetCode's own node with the value of the result.
+
+`Init` and `Std.Data` are there, and numbers of any size. For random numbers, keep a `StdGen` in the state,
+as in [Random Pick](solutions/RandomPick.lean). Not there: problems for which LeetCode has no C, other
+structs without pointers, and input and output. `dbg_trace` shows up
 in LeetCode's output.
 
 ## How it works
@@ -81,7 +92,8 @@ in LeetCode's output.
 Lean compiles to C itself. [`Scan`](Leanleet/Scan.lean) takes that C apart, and
 [`Bundle`](Leanleet/Bundle.lean) collects what the solution uses, from its own C, from that of Lean's
 library, and from [`runtime.c`](runtime.c). That is a small replacement for Lean's runtime, which is C++ and
-too large. [`Signature`](Leanleet/Signature.lean) writes the function that LeetCode calls.
+too large. [`Signature`](Leanleet/Signature.lean) reads what LeetCode asks for, and
+[`Glue`](Leanleet/Glue.lean) writes the stub and the functions that LeetCode calls.
 
 The extension talks to the same program, which runs on your computer. Lean runs code while it compiles, and
 the code comes from a web page, so it runs in a sandbox without your files and without a network.

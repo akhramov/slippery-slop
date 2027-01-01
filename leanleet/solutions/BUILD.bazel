@@ -4,13 +4,45 @@ package(default_visibility = ["//visibility:public"])
 
 # Each problem's solution is C in `bazel-bin/leanleet/solutions/<name>.c`.
 SOLUTIONS = {
+    "clone_graph": (
+        "CloneGraph.lean",
+        """/* struct Node { int val; int numNeighbors; struct Node** neighbors; }; */
+        struct Node* cloneGraph(struct Node* s) {}""",
+    ),
     "codec": (
         "Codec.lean",
         "char* serialize(struct TreeNode* root) {} struct TreeNode* deserialize(char* data) {}",
     ),
+    "common_ancestor": (
+        "CommonAncestor.lean",
+        "struct TreeNode* lowestCommonAncestor(struct TreeNode* root, struct TreeNode* p, struct TreeNode* q)",
+    ),
+    "connect": (
+        "Connect.lean",
+        """/* struct Node { int val; struct Node *left; struct Node *right; struct Node *next; }; */
+        struct Node* connect(struct Node* root) {}""",
+    ),
+    "copy_random_list": (
+        "CopyRandomList.lean",
+        """/* struct Node { int val; struct Node *next; struct Node *random; }; */
+        struct Node* copyRandomList(struct Node* head) {}""",
+    ),
+    "detect_cycle": (
+        "DetectCycle.lean",
+        "struct ListNode* detectCycle(struct ListNode* head)",
+    ),
+    "first_bad_version": (
+        "FirstBadVersion.lean",
+        """// bool isBadVersion(int version);
+        int firstBadVersion(int n) {}""",
+    ),
     "group_anagrams": (
         "GroupAnagrams.lean",
         "char*** groupAnagrams(char** strs, int strsSize, int* returnSize, int** returnColumnSizes)",
+    ),
+    "intersection_node": (
+        "IntersectionNode.lean",
+        "struct ListNode* getIntersectionNode(struct ListNode* headA, struct ListNode* headB)",
     ),
     "level_order": (
         "LevelOrder.lean",
@@ -42,9 +74,51 @@ SOLUTIONS = {
         int minStackGetMin(MinStack* obj) {}
         void minStackFree(MinStack* obj) {}""",
     ),
+    "mini_parser": (
+        "MiniParser.lean",
+        "struct NestedInteger* deserialize(char* s)",
+    ),
+    "mountain_array": (
+        "MountainArray.lean",
+        """// int get(MountainArray *, int index);
+        // int length(MountainArray *);
+        int findInMountainArray(int target, MountainArray* mountainArr) {}""",
+    ),
     "my_pow": (
         "MyPow.lean",
         "double myPow(double x, int n)",
+    ),
+    "nested_iterator": (
+        "NestedIterator.lean",
+        """struct NestedIterator {};
+        struct NestedIterator* nestedIterCreate(struct NestedInteger** nestedList, int nestedListSize) {}
+        bool nestedIterHasNext(struct NestedIterator* iter) {}
+        int nestedIterNext(struct NestedIterator* iter) {}
+        void nestedIterFree(struct NestedIterator* iter) {}""",
+    ),
+    "peeking_iterator": (
+        "PeekingIterator.lean",
+        """struct PeekingIterator {};
+        struct PeekingIterator* Constructor(struct Iterator* iter) {}
+        int peek(struct PeekingIterator* obj) {}
+        int next(struct PeekingIterator* obj) {}
+        bool hasNext(struct PeekingIterator* obj) {}""",
+    ),
+    "rand10": (
+        "Rand10.lean",
+        """// int rand7();
+        int rand10() {}""",
+    ),
+    "random_pick": (
+        "RandomPick.lean",
+        """typedef struct {} Solution;
+        Solution* solutionCreate(int* w, int wSize) {}
+        int solutionPickIndex(Solution* obj) {}
+        void solutionFree(Solution* obj) {}""",
+    ),
+    "remove_duplicates": (
+        "RemoveDuplicates.lean",
+        "int removeDuplicates(int* nums, int numsSize)",
     ),
     "reorder_list": (
         "ReorderList.lean",
@@ -64,6 +138,19 @@ SOLUTIONS = {
     ),
 }
 
+# Those for which LeetCode has types or functions of their own.
+PRELUDES = [
+    "clone_graph",
+    "connect",
+    "copy_random_list",
+    "first_bad_version",
+    "mini_parser",
+    "mountain_array",
+    "nested_iterator",
+    "peeking_iterator",
+    "rand10",
+]
+
 [
     leetcode_solution(
         name = name,
@@ -79,6 +166,7 @@ SOLUTIONS = {
         src = "//leanleet/tests:{}.c".format(name),
         # The leak check counts what malloc gave.
         plain_malloc = name == "lru_cache",
+        prelude = "//leanleet/tests:preludes/{}.h".format(name) if name in PRELUDES else None,
         solution = name,
     )
     for name in SOLUTIONS

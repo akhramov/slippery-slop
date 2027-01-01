@@ -14,8 +14,9 @@ MODULES = {
     "Leanleet/Bundle": [":Leanleet/Library"],
     "Leanleet/Compile": [
         ":Leanleet/Bundle",
-        ":Leanleet/Signature",
+        ":Leanleet/Glue",
     ],
+    "Leanleet/Glue": [":Leanleet/Signature"],
     "Leanleet/Host": [":Leanleet/Compile"],
     "Leanleet/Library": [":Leanleet/Scan"],
     "Leanleet/Scan": [],

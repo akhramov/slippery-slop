@@ -103,6 +103,11 @@
   const leetcodeEditor = () =>
     window.monaco?.editor.getEditors().find((e) => e.getContainerDomNode().closest("[data-track-load=code_editor]"));
 
+  function fromComment(text) {
+    const c = text.match(/^\/\/ For: (.*)$/m)?.[1];
+    return c?.startsWith('"') ? JSON.parse(c) : c;
+  }
+
   /// LeetCode's own C, even if its editor has something else by now.
   function signatureOf(slug, text) {
     const known = localStorage.getItem(key("signature", slug));
@@ -114,7 +119,7 @@
         found = x.codeSnippets.find((s) => s.langSlug === "c")?.code ?? null;
       for (const y of Object.values(x)) look(y, depth + 1);
     })(window.__NEXT_DATA__ ?? null, 0);
-    found ??= text.startsWith(GENERATED) ? text.match(/^\/\/ For: (.*)$/m)?.[1] : text;
+    found ??= text.startsWith(GENERATED) ? fromComment(text) : text;
     localStorage.setItem(key("signature", slug), found);
     return found;
   }

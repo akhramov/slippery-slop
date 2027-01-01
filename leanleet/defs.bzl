@@ -135,16 +135,18 @@ leetcode_solution = rule(
     toolchains = [TOOLCHAIN_TYPE],
 )
 
-def leetcode_test(name, solution, src, plain_malloc = False, **kwargs):
+def leetcode_test(name, solution, src, prelude = None, plain_malloc = False, **kwargs):
     """Runs a solution's C as LeetCode would: in one file, after the types that LeetCode defines.
 
     Args:
       name: the test.
       solution: the `leetcode_solution`.
       src: C with a `main`, which calls the solution with `judge.h`.
+      prelude: C with the types and functions that LeetCode has for this problem only.
       plain_malloc: whether to allocate everything with malloc, which finds more mistakes.
       **kwargs: for the `cc_test`.
     """
+    preludes = ["//leanleet:judge.h"] + ([prelude] if prelude else [])
     cc_test(
         name = name,
         size = "small",
@@ -153,15 +155,12 @@ def leetcode_test(name, solution, src, plain_malloc = False, **kwargs):
             "-std=gnu11",
             "-O2",
             "-w",
-            "-include",
-            "$(execpath //leanleet:judge.h)",
-            "-include",
-            "$(execpath {})".format(solution),
+        ] + [
+            flag
+            for file in preludes + [solution]
+            for flag in ("-include", "$(execpath {})".format(file))
         ],
-        additional_compiler_inputs = [
-            solution,
-            "//leanleet:judge.h",
-        ],
+        additional_compiler_inputs = preludes + [solution],
         linkopts = ["-lm"],
         local_defines = ["LEANLEET_PLAIN_MALLOC={}".format(int(plain_malloc))],
         **kwargs

@@ -5,52 +5,54 @@ mod font;
 mod letters;
 mod trace;
 
-use brush::{Drawing, Grid, BOTTOM, LEFT, PIXEL};
+use brush::Drawing;
 use font::{Font, Glyph, DRAWINGS, FIRST};
-use letters::{Kind, Point, Stroke, ACCENTS, LETTERS, SAME};
+use letters::{Kind, Point, Stroke, ACCENTS, DOT, LETTERS, SAME};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use trace::{trace, Outline, SLANT};
 
-const CAPITAL: f32 = 740.;
-const SMALL: f32 = 610.;
-/// Space at the sides of a glyph.
-const SIDE: i16 = 14;
+/// All letters are this tall, small ones too.
+const HEIGHT: f32 = 700.;
+/// All characters take up this much, as in a terminal.
+const ADVANCE: u16 = 600;
 
 struct Character {
     character: char,
     strokes: &'static [Stroke],
     accent: Vec<[Point; 2]>,
     width: f32,
-    height: f32,
 }
 
 fn characters() -> Vec<Character> {
     let find = |c: char| LETTERS.iter().find(|l| l.0 == c).expect("no such letter");
-    let small = |width: f32| (width * 0.87).max(150.);
-    let plain = |character, &(_, width, strokes): &(char, f32, &'static [Stroke]), height| Character {
+    let plain = |character, &(_, width, strokes): &(char, f32, &'static [Stroke])| Character {
         character,
         strokes,
         accent: Vec::new(),
         width,
-        height,
+    };
+    let above = |width: f32, lines: &[[Point; 2]]| -> Vec<[Point; 2]> {
+        lines.iter().map(|l| l.map(|(x, y)| (width / 2. + x, HEIGHT + 125. + y))).collect()
     };
     let mut all = Vec::new();
     for letter in LETTERS {
-        all.push(plain(letter.0, letter, CAPITAL));
-        if letter.0.is_alphabetic() {
-            let lower = letter.0.to_ascii_lowercase();
-            all.push(Character { width: small(letter.1), ..plain(lower, letter, SMALL) });
+        all.push(plain(letter.0, letter));
+        if letter.0.is_uppercase() {
+            let lower = letter.0.to_lowercase().next().unwrap();
+            let letter = if lower == 'i' { find('ı') } else { letter };
+            let dot: &[_] = if "ij".contains(lower) { &[DOT] } else { &[] };
+            all.push(Character { accent: above(letter.1, dot), ..plain(lower, letter) });
         }
     }
-    all.extend(SAME.iter().map(|&(c, like)| plain(c, find(like), CAPITAL)));
+    all.extend(SAME.iter().map(|&(c, like)| plain(c, find(like))));
     for (pairs, lines) in ACCENTS {
         let pairs: Vec<char> = pairs.chars().collect();
         for pair in pairs.chunks(2) {
             let letter = find(pair[0]);
             let lower = pair[1].to_lowercase().next().unwrap();
-            for (c, width, height) in [(pair[1], letter.1, CAPITAL), (lower, small(letter.1), SMALL)] {
-                let accent = lines.iter().map(|l| l.map(|(x, y)| (width / 2. + x, height + 92. + y))).collect();
-                all.push(Character { width, accent, ..plain(c, letter, height) });
+            let small = if pair[0] == 'I' { find('ı') } else { letter };
+            for (c, letter) in [(pair[1], letter), (lower, small)] {
+                all.push(Character { accent: above(letter.1, lines), ..plain(c, letter) });
             }
         }
     }
@@ -58,67 +60,28 @@ fn characters() -> Vec<Character> {
     all
 }
 
-/// How far the ink is from each side, for each row that matters for kerning.
-struct Sides {
-    left: Vec<f32>,
-    right: Vec<f32>,
-}
-
-const NOTHING: f32 = 250.;
-
-impl Sides {
-    fn of(ink: &Grid, (low, high): (f32, f32)) -> Sides {
-        let row = |y: f32| ((y - BOTTOM) / PIXEL) as usize;
-        let (mut left, mut right) = (Vec::new(), Vec::new());
-        for j in row(-60.)..row(800.) {
-            let cells = &ink.cells[j * ink.width..(j + 1) * ink.width];
-            let x = |i: usize| i as f32 * PIXEL + LEFT + (j as f32 * PIXEL + BOTTOM) * SLANT;
-            left.push(cells.iter().position(|&c| c > 0.).map_or(NOTHING, |i| x(i) - low));
-            right.push(cells.iter().rposition(|&c| c > 0.).map_or(NOTHING, |i| high - x(i)));
-        }
-        Sides { left, right }
-    }
-
-    /// Brings each pair to about the same distance, without touching.
-    fn kern(&self, next: &Sides) -> i16 {
-        let (mut sum, mut count, mut least) = (0., 0., f32::MAX);
-        for (&a, &b) in self.right.iter().zip(&next.left) {
-            let gap = a.min(130.) + b.min(130.);
-            least = least.min(gap);
-            if a < NOTHING || b < NOTHING {
-                sum += gap;
-                count += 1.;
-            }
-        }
-        let wanted = -(sum / count - 62.) * 0.75;
-        let kern = wanted.max(-(least + 2. * SIDE as f32 - 12.)).clamp(-150., 25.) as i16;
-        if kern.abs() < 6 { 0 } else { kern }
-    }
-}
-
-fn draw(character: &Character, number: u16) -> (Glyph, Sides) {
+fn draw(character: &Character, number: u16) -> Glyph {
     let drawing = Drawing {
         strokes: character.strokes,
         accent: character.accent.clone(),
         width: character.width,
-        height: character.height,
+        height: HEIGHT,
         wrong: number == DRAWINGS - 1,
     };
     let ink = drawing.paint((character.character as u64) << 8 | number as u64);
     let mut outline: Outline = trace(&ink);
-    let xs = || outline.iter().flatten().map(|p| p.0);
-    let (low, high) = (xs().min().expect("no ink"), xs().max().expect("no ink"));
-    let sides = Sides::of(&ink, (low as f32, high as f32));
-    outline.iter_mut().flatten().for_each(|p| p.0 += SIDE - low);
-    (Glyph { outline, advance: (high - low + 2 * SIDE) as u16 }, sides)
+    // In the middle, as it leans. Spikes may reach into the characters beside it.
+    let middle = (ADVANCE as f32 - character.width - HEIGHT * SLANT) / 2.;
+    outline.iter_mut().flatten().for_each(|p| p.0 += middle as i16);
+    Glyph { outline, advance: ADVANCE }
 }
 
 /// Draws everything, with a few threads.
-fn draw_all(characters: &[Character]) -> Vec<(Glyph, Sides)> {
+fn draw_all(characters: &[Character]) -> Vec<Glyph> {
     let count = characters.len() * DRAWINGS as usize;
     let next = AtomicUsize::new(0);
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
-    let mut drawn: Vec<(usize, (Glyph, Sides))> = std::thread::scope(|scope| {
+    let mut drawn: Vec<(usize, Glyph)> = std::thread::scope(|scope| {
         let work = || {
             let mut mine = Vec::new();
             loop {
@@ -150,32 +113,16 @@ fn main() {
         ],
         accent: Vec::new(),
         width: 440.,
-        height: CAPITAL,
     };
-    let mut glyphs = vec![draw(&missing, 0).0, Glyph { outline: Vec::new(), advance: 230 }];
+    let mut glyphs = vec![draw(&missing, 0), Glyph { outline: Vec::new(), advance: ADVANCE }];
     let mut map = vec![(' ', 1), ('\u{a0}', 1)];
-    let (mut kerned, mut sides) = (Vec::new(), Vec::new());
-    for (i, (glyph, side)) in draw_all(&characters).into_iter().enumerate() {
+    for (i, glyph) in draw_all(&characters).into_iter().enumerate() {
         glyphs.push(glyph);
         if i % DRAWINGS as usize == 0 {
-            let character = characters[i / DRAWINGS as usize].character;
-            let id = FIRST + i as u16;
-            map.push((character, id));
-            if character.is_alphanumeric() || ".,'’-".contains(character) {
-                kerned.push(id);
-                sides.push(side);
-            }
+            map.push((characters[i / DRAWINGS as usize].character, FIRST + i as u16));
         }
     }
     map.sort();
-    let kerning = sides.iter().flat_map(|a| sides.iter().map(|b| a.kern(b))).collect();
-    let font = Font {
-        glyphs,
-        characters: map,
-        kerned,
-        kerning,
-        cap_height: CAPITAL as i16,
-        small_height: SMALL as i16,
-    };
+    let font = Font { glyphs, characters: map, height: HEIGHT as i16 };
     std::fs::write(path, font.write()).expect("could not write the font");
 }

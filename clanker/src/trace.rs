@@ -4,7 +4,7 @@ use crate::brush::{Grid, BOTTOM, LEFT, PIXEL};
 use crate::letters::Point;
 
 /// How much the letters lean.
-pub const SLANT: f32 = 0.1;
+pub const SLANT: f32 = 0.27;
 
 pub type Outline = Vec<Vec<(i16, i16)>>;
 

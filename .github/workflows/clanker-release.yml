@@ -1,0 +1,31 @@
+# For a tag like clanker-1.0, builds the font and makes a release of it.
+name: clanker release
+
+on:
+  push:
+    tags: ["clanker-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check that the tag has the font's version
+        run: grep -qF "\"Version ${GITHUB_REF_NAME#clanker-}00\"" clanker/src/font.rs
+      - uses: aspect-build/setup-aspect@ebca96eb49ef58c00d4226de8bd3a0813507dd87 # v2026.38.3
+        with:
+          aspect-api-token: ${{ secrets.ASPECT_API_TOKEN }}
+      - run: aspect test //clanker/...
+      - run: aspect build //clanker //clanker:font
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --title "Clanker ${GITHUB_REF_NAME#clanker-}" \
+            --notes-file clanker/NOTES.md bazel-bin/clanker/Clanker.ttf bazel-bin/clanker/clanker.zip
+        env:
+          GH_TOKEN: ${{ github.token }}

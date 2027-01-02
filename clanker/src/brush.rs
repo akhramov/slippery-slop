@@ -1,14 +1,14 @@
-//! Paints strokes on a grid, as a dry brush does: ragged ends, streaks and a shaky hand.
+//! Paints strokes on a grid, as a fast and dry brush does: tails that split into spikes, and streaks.
 
 use crate::letters::{Kind, Point};
 
 /// Font units per pixel.
 pub const PIXEL: f32 = 2.5;
 /// Where the grid begins, in font units.
-pub const LEFT: f32 = -150.;
-pub const BOTTOM: f32 = -170.;
+pub const LEFT: f32 = -170.;
+pub const BOTTOM: f32 = -330.;
 /// Half the width of the brush.
-pub const BRUSH: f32 = 74.;
+pub const BRUSH: f32 = 68.;
 
 /// Random numbers that are the same each time (SplitMix64).
 pub struct Random(pub u64);
@@ -96,8 +96,14 @@ impl Grid {
 struct Path {
     points: Vec<Point>,
     half: f32,
-    /// How far the ends reach past the points.
-    end: f32,
+    /// How far the start reaches before the first point.
+    start: f32,
+    /// How far the longest spike reaches past the last point.
+    tail: f32,
+    /// How much of the width is gone at the end.
+    taper: f32,
+    /// Whether the end is as blunt as the start.
+    blunt: bool,
     closed: bool,
 }
 
@@ -124,15 +130,17 @@ impl Path {
         }
         let last = segments.len() - 1;
         let phase = random.between(0., 6.);
-        let tilt = random.between(-0.22, 0.22);
-        let dry = random.between(0.75, 1.15) * 1.75;
+        let tilt = random.between(-0.3, 0.3);
+        let dry = random.between(0.8, 1.2) * 1.9;
+        // Where across the stroke the longest spike is.
+        let tip = random.between(-0.75, 0.75) * self.half;
         // Every bristle lifts off at a place of its own.
-        let bristles = Grid::noise(random, 400, 1, (2.2, 0.));
+        let bristles = Grid::noise(random, 400, 1, (3., 0.));
         // Streaks are long along the stroke and thin across it.
-        let streaks = Grid::noise(random, 300, 400, (9., 2.1));
+        let streaks = Grid::noise(random, 300, 400, (9., 2.4));
 
         // Only the part of the grid that the stroke can reach.
-        let margin = self.half * 1.2 + self.end + 60.;
+        let margin = self.half * 1.2 + self.start.max(self.tail) + 60.;
         let bounds = |f: fn(&Point) -> f32, start: f32, size: usize| {
             let (low, high) = self.points.iter().map(f).fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(v), h.max(v)));
             let cell = |v: f32| (((v - start) / PIXEL).max(0.) as usize).min(size);
@@ -146,7 +154,7 @@ impl Path {
                     let (rx, ry) = (x - px, y - py);
                     let (u, v) = (rx * dx + ry * dy, ry * dx - rx * dy);
                     let low = if n == 0 && !self.closed { -2. * self.half } else { 0. };
-                    let high = if n == last && !self.closed { length + 2. * self.half } else { length };
+                    let high = if n == last && !self.closed { length + self.tail + self.half } else { length };
                     let on = u.clamp(low, high);
                     let square = (u - on) * (u - on) + v * v;
                     if square < best {
@@ -159,19 +167,23 @@ impl Path {
                 let wave = if self.closed {
                     1. + 0.05 * (part * std::f32::consts::TAU + phase).sin()
                 } else {
-                    1.05 - 0.13 * part + 0.05 * (part * 5. + phase).sin()
+                    (1.05 - 0.1 * part + 0.05 * (part * 5. + phase).sin()) * (1. - self.taper * part * part)
                 };
                 let mut outside = distance - self.half * wave;
                 if !self.closed {
                     let b = (across + 200.).clamp(0., 399.) as usize;
-                    let start = -self.end + bristles.cells[b] * 4. + tilt * across - along;
-                    let end = along - total - self.end + bristles.cells[399 - b] * 9. - tilt * across;
+                    let start = -self.start + bristles.cells[b] * 5. + tilt * across - along;
+                    // Away from the longest spike, the bristles lift off sooner.
+                    let off = (across - tip).abs() / self.half;
+                    let spike = self.tail * (1. - 1.25 * off) + bristles.cells[399 - b] * self.tail * 0.3;
+                    let spike = if self.blunt { self.tail + bristles.cells[399 - b] * 5. } else { spike };
+                    let end = (along - total - spike) * 0.6;
                     outside = outside.max(start).max(end);
                 }
                 if total > 90. {
                     // The brush runs dry towards the end.
                     let late = ((part - 0.5) * 2.).max(0.).powf(1.3);
-                    let gate = 3.15 - dry * late - 0.35 * distance / self.half;
+                    let gate = 3.1 - dry * late - 0.4 * distance / self.half;
                     outside = outside.max((streaks.at((along + 150.) / 5., across + 200.) - gate) * 7.);
                 }
                 let cell = &mut ink.cells[j * ink.width + i];
@@ -240,22 +252,37 @@ impl Drawing<'_> {
                 .collect();
             let closed = matches!(kind, Kind::Loop | Kind::Ring);
             let curved = closed || kind == Kind::Curve;
-            let size = if matches!(kind, Kind::Thin | Kind::Ring) { 0.58 } else { 1. };
-            let end = match kind {
-                Kind::Line => 0.9,
-                Kind::Short => 0.35,
-                Kind::Thin | Kind::Curve => 0.3,
-                Kind::Loop | Kind::Ring => 0.,
+            let curved = curved || kind == Kind::Flick;
+            let size = if matches!(kind, Kind::Thin | Kind::Ring) { 0.66 } else { 1. };
+            let (start, tail) = match kind {
+                Kind::Line => (0.6, 2.4),
+                Kind::Short => (0.5, 1.3),
+                Kind::Dot => (0.8, 0.8),
+                Kind::Thin => (0.5, 0.9),
+                Kind::Curve => (0.5, 1.7),
+                Kind::Flick => (0.5, 0.3),
+                Kind::Loop | Kind::Ring => (0., 0.),
             };
             paths.push(Path {
                 points: if curved { smooth(&points, closed) } else { points },
                 half: BRUSH * size * random.between(0.94, 1.06),
-                end: BRUSH * end,
+                start: BRUSH * start,
+                tail: BRUSH * tail * random.between(0.75, 1.25),
+                taper: if kind == Kind::Flick { 0.75 } else { 0. },
+                blunt: kind == Kind::Dot,
                 closed,
             });
         }
         for line in &self.accent {
-            paths.push(Path { points: line.to_vec(), half: BRUSH * 0.62, end: BRUSH * 0.45, closed: false });
+            paths.push(Path {
+                points: line.to_vec(),
+                half: BRUSH * 0.85,
+                start: BRUSH * 0.5,
+                tail: BRUSH * 0.6,
+                taper: 0.,
+                blunt: (line[0].1 - line[1].1).abs() < 30.,
+                closed: false,
+            });
         }
         if self.wrong {
             // One stroke too many.
@@ -265,20 +292,20 @@ impl Drawing<'_> {
             let (dx, dy) = (random.between(0.1, 0.25) * self.width, random.between(0.12, 0.32) * self.height);
             extra.points.iter_mut().for_each(|p| *p = (p.0 * 0.8 + dx, p.1 * 0.62 + dy));
             extra.half *= 0.6;
-            extra.end *= 0.5;
+            extra.tail *= 0.7;
             paths.iter_mut().for_each(|p| p.half *= 0.8);
             paths.push(extra);
         }
 
         let width = ((self.width - 2. * LEFT) / PIXEL) as usize;
-        let height = ((self.height + 370. - BOTTOM) / PIXEL) as usize;
+        let height = ((self.height + 400. - BOTTOM) / PIXEL) as usize;
         // A slow wobble, made on a coarse grid as it is smooth, and a fine one.
         let mut wobble = |amount: f32| {
             let slow = Grid::noise(&mut random, width / 8 + 2, height / 8 + 2, (4.25, 4.25));
             let fine = Grid::noise(&mut random, width, height, (2.2, 2.2));
             move |i: usize, j: usize| slow.at(i as f32 / 8., j as f32 / 8.) * amount + fine.cells[j * width + i] * 1.5
         };
-        let (wx, wy) = (wobble(6. + 13. * wrong), wobble(6. + 13. * wrong));
+        let (wx, wy) = (wobble(5. + 16. * wrong), wobble(5. + 16. * wrong));
         let warp: Vec<Point> = (0..width * height)
             .map(|c| {
                 let (i, j) = (c % width, c / width);

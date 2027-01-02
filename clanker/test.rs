@@ -3,7 +3,7 @@
 use ttf_parser::{Face, GlyphId, OutlineBuilder, Permissions, Tag};
 
 const CHARACTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\
-    .,:;!?'\"‘’“”-–—_+=/\\|()[]<>*#%&@$ÁÀÂÄÃÅČÉÈÊËĚÍÌÎÏÑÓÒÔÖÕŘŠÚÙÛÜÝŽáàâäãåčéèêëěíìîïñóòôöõřšúùûüýž";
+    .,:;!?'\"‘’“”-–—_+=/\\|()[]{}<>*#%&@$~^`ÆØÁÀÂÄÃÅČÉÈÊËĚÍÌÎÏÑÓÒÔÖÕŘŠÚÙÛÜÝŽæøáàâäãåčéèêëěíìîïñóòôöõřšúùûüýž";
 
 fn with_font(check: impl FnOnce(&[u8], Face)) {
     let data = std::fs::read(std::env::var("FONT").unwrap()).unwrap();
@@ -46,20 +46,28 @@ fn every_character_has_four_drawings() {
                 assert!(drawings[..i].iter().all(|b| a != b), "two drawings of {c} are the same");
             }
             let size = face.glyph_bounding_box(GlyphId(first)).unwrap();
-            let advance = face.glyph_hor_advance(GlyphId(first)).unwrap() as i16;
-            assert!(size.x_min >= 0 && size.x_max <= advance, "{c} is wider than its space");
+            assert!(size.x_min > -250 && size.x_max < 850, "{c} reaches too far: {size:?}");
+            assert!(size.y_min > -290 && size.y_max < 970, "{c} is too tall: {size:?}");
         }
         assert!(face.glyph_index(' ').is_some() && face.glyph_index('Ж').is_none());
     });
 }
 
 #[test]
-fn capitals_are_taller() {
+fn is_monospaced() {
+    with_font(|_, face| {
+        assert!(face.is_monospaced());
+        for glyph in 0..face.number_of_glyphs() {
+            assert_eq!(face.glyph_hor_advance(GlyphId(glyph)), Some(600));
+        }
+    });
+}
+
+#[test]
+fn small_i_has_a_dot() {
     with_font(|_, face| {
         let top = |c| face.glyph_bounding_box(face.glyph_index(c).unwrap()).unwrap().y_max;
-        for c in 'A'..='Z' {
-            assert!(top(c) > top(c.to_ascii_lowercase()) + 60, "{c}");
-        }
+        assert!(top('i') > top('I') + 60 && top('j') > top('J') + 60);
     });
 }
 
@@ -76,25 +84,6 @@ fn has_its_features() {
                 assert!(lookup.subtables.get::<ttf_parser::gsub::SubstitutionSubtable>(i).is_some());
             }
         }
-    });
-}
-
-#[test]
-fn kerns() {
-    use ttf_parser::gpos::{PairAdjustment, PositioningSubtable};
-    with_font(|_, face| {
-        let lookup = face.tables().gpos.unwrap().lookups.get(0).unwrap();
-        let Some(PositioningSubtable::Pair(PairAdjustment::Format2 { classes, matrix, .. })) = lookup.subtables.get(0)
-        else {
-            panic!("no pairs");
-        };
-        let kern = |a, b, drawing| {
-            let glyph = |c| GlyphId(face.glyph_index(c).unwrap().0 + drawing);
-            matrix.get((classes.0.get(glyph(a)), classes.1.get(glyph(b)))).unwrap().0.x_advance
-        };
-        assert!(kern('A', 'V', 0) < -20, "{}", kern('A', 'V', 0));
-        assert!(kern('A', 'V', 0) < kern('H', 'H', 0));
-        assert_eq!(kern('A', 'V', 0), kern('A', 'V', 2));
     });
 }
 

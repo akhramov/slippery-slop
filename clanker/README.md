@@ -3,10 +3,16 @@
 A font that looks like the lettering that image models paint when they want words to look cool: heavy capitals from a
 brush that runs dry.
 
+![The word Clanker in cream brush letters on orange sun rays](screenshots/title.png)
+
 - Every character is drawn three times, and the font takes turns (`calt`), so that doubled letters differ.
 - **Hallucinate** (`ss01`) has a fourth drawing of each, with one stroke too many.
 - Small letters are shorter capitals.
 - English, the digits, punctuation and the more common accented letters. No Cyrillic or Greek.
+
+![The word Zoooom twice: with letters that take turns, and hallucinated](screenshots/letters.png)
+
+![Made-up signs, such as Fresh coffee, Monster truck yoga and Adopt a goose](screenshots/signs.png)
 
 ## Building
 

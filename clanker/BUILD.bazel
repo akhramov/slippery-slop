@@ -1,0 +1,46 @@
+load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# The font, a page that shows it, and the license.
+pkg_zip(
+    name = "clanker",
+    srcs = [
+        "OFL.txt",
+        "page/index.html",
+        ":font",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# Draws the letters.
+rust_binary(
+    name = "draw",
+    srcs = glob(["src/*.rs"]),
+    crate_root = "src/main.rs",
+)
+
+# No rules make fonts this way: this only runs the program above.
+genrule(
+    name = "font",
+    outs = ["Clanker.ttf"],
+    cmd = "$(execpath :draw) $@",
+    tools = [":draw"],
+    visibility = ["//visibility:public"],
+)
+
+rust_test(
+    name = "test",
+    size = "small",
+    srcs = ["test.rs"],
+    data = [
+        "OFL.txt",
+        ":font",
+    ],
+    env = {
+        "FONT": "$(rootpath :font)",
+        "LICENSE": "$(rootpath OFL.txt)",
+    },
+    deps = ["@ttf_parser"],
+)

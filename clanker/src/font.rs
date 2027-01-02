@@ -13,17 +13,14 @@ pub struct Font {
     pub glyphs: Vec<Glyph>,
     /// Characters and their glyphs, in the order of the characters.
     pub characters: Vec<(char, u16)>,
-    /// The first glyph of each character that is kerned, and how much for each pair of those.
-    pub kerned: Vec<u16>,
-    pub kerning: Vec<i16>,
-    pub cap_height: i16,
-    pub small_height: i16,
+    /// Of the letters.
+    pub height: i16,
 }
 
 pub const DRAWINGS: u16 = 4;
 pub const FIRST: u16 = 2;
-const ASCENT: i16 = 960;
-const DESCENT: i16 = -240;
+const ASCENT: i16 = 970;
+const DESCENT: i16 = -290;
 const HALLUCINATE: u16 = 256;
 
 const NAMES: &[(u16, &str)] = &[
@@ -99,7 +96,7 @@ fn list(parts: &[Vec<u8>]) -> Vec<u8> {
     with_parts(&[parts.len() as u16], parts, &[])
 }
 
-/// GSUB or GPOS. The features are for all scripts.
+/// GSUB. The features are for all scripts.
 fn layout(features: &[(&[u8; 4], Vec<u8>)], lookups: &[Vec<u8>]) -> Vec<u8> {
     let mut language = vec![0, 0xffff, features.len() as u16];
     language.extend(0..features.len() as u16);
@@ -144,34 +141,6 @@ impl Font {
         let feature = |lookup: u16| Bytes::default().u16s([0, 1, lookup]).done();
         let named = Bytes::default().u16s([6, 1, 3, 0, HALLUCINATE]).done();
         layout(&[(b"calt", feature(0)), (b"ss01", named)], &lookups)
-    }
-
-    fn gpos(&self) -> Vec<u8> {
-        // Each character is a class of its own, with all its drawings.
-        let count = self.kerned.len() as u16;
-        let mut classes = Bytes::default();
-        classes.u16s([2, count]);
-        for (i, &glyph) in self.kerned.iter().enumerate() {
-            classes.u16s([glyph, glyph + DRAWINGS - 1, i as u16 + 1]);
-        }
-        let classes = classes.done();
-        let covered = coverage(self.kerned.iter().flat_map(|&g| g..g + DRAWINGS));
-        // Class 0 is for everything else, and is not kerned.
-        let mut values = Bytes::default();
-        values.i16s(vec![0; count as usize + 1]);
-        for row in self.kerning.chunks(count as usize) {
-            values.i16s([0]).i16s(row.iter().copied());
-        }
-        let values = values.done();
-        let first = 16 + values.len() as u16;
-        let second = first + covered.len() as u16;
-        let pairs = Bytes::default()
-            .u16s([2, first, 4, 0, second, second, count + 1, count + 1])
-            .bytes(&values)
-            .bytes(&covered)
-            .bytes(&classes)
-            .done();
-        layout(&[(b"kern", Bytes::default().u16s([0, 1, 0]).done())], &[lookup(2, &[pairs])])
     }
 
     fn cmap(&self) -> Vec<u8> {
@@ -231,7 +200,8 @@ impl Font {
 
         let mut hhea = Bytes::default();
         hhea.u16s([1, 0]).i16s([ASCENT, DESCENT, 0]).u16s([widest]);
-        hhea.i16s([all.left, least_right, extent, 1, 0, 0, 0, 0, 0, 0, 0]).u16s([count]);
+        // It leans by 27 in 100.
+        hhea.i16s([all.left, least_right, extent, 100, 27, 0, 0, 0, 0, 0, 0]).u16s([count]);
 
         let mut maxp = Bytes::default();
         maxp.u16s([1, 0, count, most_points as u16, most_contours as u16, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -241,20 +211,21 @@ impl Font {
         os2.u16s([4, average as u16, 400, 5, 0]);
         // Subscript, superscript and strikeout
         os2.i16s([650, 600, 0, 75, 650, 600, 0, 350, 80, 320, 0]);
-        os2.bytes(&[0; 10]);
+        // Latin text, monospaced
+        os2.bytes(&[2, 0, 5, 9, 0, 0, 0, 0, 0, 0]);
         // Basic Latin, Latin-1, Latin Extended-A, punctuation
         os2.u32s([0x8000_0007, 0, 0, 0]).bytes(b"NONE");
         let first = self.characters[0].0 as u32 as u16;
         let last = self.characters[self.characters.len() - 1].0 as u32 as u16;
         os2.u16s([0xc0, first, last]).i16s([ASCENT, DESCENT, 0, all.top, -all.bottom]);
         // Western and Central European code pages
-        os2.u32s([0b11, 0]).i16s([self.small_height, self.cap_height]).u16s([0, 32, 2]);
+        os2.u32s([0b11, 0]).i16s([self.height, self.height]).u16s([0, 32, 2]);
 
         let mut post = Bytes::default();
-        post.u32s([0x0003_0000, 0]).i16s([-120, 80]).u32s([0; 5]);
+        // The angle is -15.1 degrees, and the font is monospaced.
+        post.u32s([0x0003_0000, 0xfff0_e666]).i16s([-150, 60]).u32s([1, 0, 0, 0, 0]);
 
-        let tables: [(&[u8; 4], Vec<u8>); 13] = [
-            (b"GPOS", self.gpos()),
+        let tables: [(&[u8; 4], Vec<u8>); 12] = [
             (b"GSUB", self.gsub()),
             (b"OS/2", os2.done()),
             (b"cmap", self.cmap()),

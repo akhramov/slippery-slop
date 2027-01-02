@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Clanker typeface</title>
+<meta name="claude:search" content="Specimen page for Clanker, a chunky dry-brush display font that imitates the lettering AI image generators paint on posters. Type your own words, change the size, switch on hallucinated letters, and browse sample signs and every character. Orange and teal poster look with sun rays.">
+<meta name="viewport" content="width=device-width">
+<style>
+@font-face{font-family:Clanker;src:url(Clanker.ttf) format("truetype")}
+:root{--o:#ff7d1a;--o2:#ff9838;--t:#06363d;--t2:#0c5560;--c:#fff1d6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:var(--o);color:var(--t);font:17px/1.5 "Trebuchet MS",Verdana,sans-serif;overflow-x:clip}
+section,header,footer{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+section>*,footer>*{max-width:1240px;margin-inline:auto}
+h1,h2,.k{font-family:Clanker,Impact,sans-serif;font-weight:400;line-height:.95;margin:0}
+h2{font-size:clamp(36px,5vw,52px);margin-bottom:18px}
+p{max-width:65ch;margin-block:0 20px}section>p{margin-inline:auto;max-width:1240px}
+header{position:relative;overflow:hidden;text-align:center;padding-block:clamp(48px,8vw,110px) clamp(40px,6vw,80px);background:repeating-conic-gradient(from 0deg at 50% 62%,var(--o) 0 7.5deg,var(--o2) 7.5deg 15deg)}
+h1{font-size:clamp(84px,23vw,330px);line-height:.8;color:var(--c);transform:rotate(-4deg);filter:drop-shadow(.035em .04em 0 var(--t))}
+header .k{font-size:clamp(26px,5.6vw,78px);transform:rotate(-4deg);margin-bottom:.35em}
+header p:last-child{margin:clamp(36px,5vw,64px) auto 0;font-size:18px;font-weight:bold;max-width:44ch}
+.dark{background:var(--t);color:var(--c)}
+textarea{display:block;width:100%;height:clamp(230px,34vw,400px);resize:vertical;border:0;border-radius:6px;padding:20px;background:var(--c);color:var(--t);font-family:Clanker,Impact,sans-serif;line-height:1;font-size:90px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;margin-top:14px}
+label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+input{accent-color:var(--o)}input[type=range]{width:min(240px,45vw)}input[type=checkbox]{width:22px;height:22px}
+button{font:inherit;font-weight:bold;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:var(--o);color:var(--t);cursor:pointer}
+:focus-visible{outline:3px solid var(--o2);outline-offset:3px}
+.wall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.wall div{grid-column:span 2;container-type:inline-size;display:grid;place-content:center;text-align:center;min-height:250px;padding:22px 14px;background:var(--t);color:var(--c);overflow:hidden}
+.wall div:nth-child(5n+1),.wall div:nth-child(5n+2){grid-column:span 3}
+.wall div:nth-child(3n+2){background:var(--c);color:var(--t)}.wall div:nth-child(5n){background:var(--t2);color:var(--c)}
+.wall b{font:400 var(--s)/.9 Clanker,Impact,sans-serif;transform:rotate(-3deg)}
+@media(max-width:700px){.wall div:nth-child(n){grid-column:1/-1;min-height:190px}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px}
+.two .k{font-size:clamp(64px,9vw,120px);margin-bottom:12px}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px 4px;font:46px/1.25 Clanker,Impact,sans-serif;text-align:center}
+a{color:inherit}footer p{max-width:1240px;margin-block:0}
+pre{overflow-x:auto;background:var(--t);color:var(--c);padding:20px;border-radius:6px;font-size:15px}
+</style></head><body>
+<header><p class="k">Unleash the power of</p><h1>Clanker</h1><p>The font every image model reaches for when it wants your words to look cool.</p></header>
+<section class="dark"><h2>Type something epic</h2>
+<textarea id="words" spellcheck="false" aria-label="Your words">Next level innovation. Bold flavor. Zero regrets!</textarea>
+<div class="bar"><label>Size <input id="size" type="range" min="28" max="220" value="90"></label>
+<label><input id="slop" type="checkbox"> Hallucinate</label>
+<label><input id="alts" type="checkbox" checked> Vary repeated letters</label></div></section>
+<section><h2>Seen in the wild</h2><p>Made-up signs, all set in live text.</p><div class="wall" id="wall"></div></section>
+<section class="dark"><h2>Three of everything, plus one mistake</h2><div class="two">
+<div><div class="k">Zoooom</div><p>Each character is drawn three times. The font rotates through them, so doubled letters don't look copied and pasted.</p></div>
+<div><div class="k" style="font-feature-settings:'ss01'">Zoooom</div><p>Stylistic set 1 swaps in a fourth drawing where the model lost count of the strokes. Use it in small doses.</p></div></div></section>
+<section><h2>Every character</h2><p>Lowercase gives you shorter capitals, as on a poster.</p><div class="set" id="set"></div></section>
+<section class="dark"><h2>Use it</h2><pre id="css">@font-face {
+  font-family: Clanker;
+  src: url(Clanker.ttf) format("truetype");
+}
+h1 { font-family: Clanker, Impact, sans-serif; }
+.cursed { font-feature-settings: "ss01"; }</pre><div class="bar"><button id="copy">Copy CSS</button></div></section>
+<footer><p>Clanker is free to use, change and share, also commercially, under the <a href="https://openfontlicense.org">SIL Open Font License 1.1</a>.</p></footer>
+<script>{
+const $=i=>document.getElementById(i),w=$('words');
+const show=()=>{w.style.fontSize=$('size').value+'px';w.style.fontFeatureSettings=`"ss01" ${+$('slop').checked},"calt" ${+$('alts').checked}`};
+for(const i of['size','slop','alts'])for(const e of['input','change'])$(i).addEventListener(e,show);show();
+$('wall').innerHTML=[['Grand<br>opening',21],['Fresh<br>coffee',23],['Monster<br>truck<br>yoga',21],['Summer<br>vibes',23],['Adopt<br>a goose',22],['World’s<br>okayest<br>dad',21],['Taco<br>Tuesday',21],['Believe<br>in synergy',17],['Lost cat',20],['Sale!<br>50% off',23]].map(([t,s])=>`<div><b style="--s:${s}cqw">${t}</b></div>`).join('');
+for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?\'"‘’“”-–—_+=/\\|()[]<>*#%&@$ÁÀÂÄÃÅČÉÈÊËĚÍÌÎÏÑÓÒÔÖÕŘŠÚÙÛÜÝŽ'){const s=document.createElement('span');s.textContent=c;$('set').append(s)}
+$('copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText($('css').textContent);b.textContent='Copied'}catch{b.textContent='Select and copy it above'}};
+}</script>
+</body></html>
